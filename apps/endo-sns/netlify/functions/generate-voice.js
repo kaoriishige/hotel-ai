@@ -2,6 +2,7 @@ const { generateVoiceFromText } = require('./_lib/gemini-tts');
 const { generateVoiceFromCartesia } = require('./_lib/cartesia-tts');
 const { generateVoiceFromFalMinimax, startFalMinimaxVoiceJob, checkFalMinimaxVoiceJob } = require('./_lib/fal-minimax-tts');
 const { resolveJapaneseReading } = require('./_lib/reading-resolver');
+const { ensureEnglishSegments } = require('./_lib/english-translator');
 const { alignSubtitlesWithWhisper } = require('./_lib/whisper-aligner');
 const { getDb } = require('./_lib/firebase-admin');
 const { ok, badRequest, methodNotAllowed, parseBody, json } = require('./_lib/helpers');
@@ -116,20 +117,23 @@ exports.handler = async (event) => {
 
     const filename = `voice_${payload.submissionId || Date.now()}_${payload.voiceName}_${language}.wav`;
 
-    // 英語モード時は reading-resolver.js（日本語ひらがな変換）を完全スキップし、そのまま英語で発話
+    // 英語モード時は日本語が混ざっていれば自動で100%ネイティブ英語へ翻訳（中国語誤読事故を完全防止）
     let spokenText;
     let segmentReadings = [];
+    let translatedSegments = null;
     let resolvedBy;
     let checkedReadings = [];
     let remainingKanjiCount = 0;
 
     if (language === 'en') {
-      spokenText = String(payload.spokenTextOverride || payload.text)
-        .replace(/[#＃][^\s#＃,.\n]+/g, '')
-        .replace(/\s+/g, ' ')
-        .trim();
-      segmentReadings = Array.isArray(payload.subtitleSegments) ? payload.subtitleSegments : [];
-      resolvedBy = 'english_direct';
+      const rawSegs = (Array.isArray(payload.subtitleSegments) && payload.subtitleSegments.length > 0 && !payload.spokenTextOverride)
+        ? payload.subtitleSegments
+        : [String(payload.spokenTextOverride || payload.text)];
+      const enResult = await ensureEnglishSegments(rawSegs);
+      translatedSegments = enResult.englishSegments;
+      segmentReadings = enResult.englishSegments;
+      spokenText = enResult.englishSegments.join(' ').trim();
+      resolvedBy = enResult.wasTranslated ? `auto_en(${enResult.translatedBy})` : 'english_direct';
     } else if (payload.spokenTextOverride && payload.spokenTextOverride.trim()) {
       spokenText = payload.spokenTextOverride.trim();
       resolvedBy = 'manual_hiragana';
@@ -148,9 +152,11 @@ exports.handler = async (event) => {
     // テロップ1枚ごとに音声を生成して実測尺で連結するため、テロップと音声のズレが0.000秒になる
     // =========================================================
     if (payload.action === 'start_batch' && hasFalKey && Array.isArray(payload.subtitleSegments) && payload.subtitleSegments.length > 0) {
-      const textsToSpeak = (language === 'ja' && segmentReadings.length === payload.subtitleSegments.length)
-        ? segmentReadings
-        : payload.subtitleSegments.map(s => String(s || '').replace(/[#＃][^\s#＃、。！？,.\n]+/g, '').trim());
+      const textsToSpeak = (language === 'en' && Array.isArray(translatedSegments) && translatedSegments.length === payload.subtitleSegments.length)
+        ? translatedSegments
+        : ((language === 'ja' && segmentReadings.length === payload.subtitleSegments.length)
+          ? segmentReadings
+          : payload.subtitleSegments.map(s => String(s || '').replace(/[#＃][^\s#＃、。！？,.\n]+/g, '').trim()));
 
       const jobs = await Promise.all(textsToSpeak.map(async (segText, index) => {
         const cleanSeg = String(segText || '').trim();
@@ -175,6 +181,7 @@ exports.handler = async (event) => {
         ttsProvider: 'fal-minimax-speech-2.8-hd',
         spokenText,
         segmentReadings,
+        translatedSegments,
         readingResolvedBy: resolvedBy,
         checkedReadings,
         remainingKanjiCount
@@ -199,6 +206,7 @@ exports.handler = async (event) => {
         ttsProvider: 'fal-minimax-speech-2.8-hd',
         spokenText,
         segmentReadings,
+        translatedSegments,
         readingResolvedBy: resolvedBy,
         checkedReadings,
         remainingKanjiCount

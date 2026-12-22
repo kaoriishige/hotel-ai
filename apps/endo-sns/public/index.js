@@ -1629,16 +1629,24 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     const entries = buildSubtitleEntries(hookTextVal, scriptTextVal, language, bgItemsOrBase64List);
     if (entries.length === 0) return [];
 
-    // 1. サーバー側 Whisper API による実測タイムスタンプがある場合は最優先で使用
+    // 英語POVモードでサーバー側から自動英訳されたセグメントがある場合は、テロップも100%その英語を使う
+    const translatedOverride = (isPov && Array.isArray(options.translatedSegments) && options.translatedSegments.length === entries.length)
+      ? options.translatedSegments
+      : null;
+
+    // 1. 実測タイムスタンプ（セグメント連結 / Whisper）がある場合は最優先で使用
     if (Array.isArray(whisperTimings) && whisperTimings.length === entries.length) {
-      return entries.map((e, i) => ({
-        text: e.text,
-        isHook: e.isHook,
-        clipIndex: typeof e.clipIndex === 'number' ? e.clipIndex : null,
-        cols: isPov ? [] : toDisplayCols(e.text, e.isHook ? 11 : 12),
-        start: i === 0 ? 0 : Math.max(0, Number(whisperTimings[i].start) || 0),
-        end: i === entries.length - 1 ? totalDurationSec : Math.max(0.3, Number(whisperTimings[i].end) || totalDurationSec)
-      }));
+      return entries.map((e, i) => {
+        const displayText = translatedOverride ? translatedOverride[i] : e.text;
+        return {
+          text: displayText,
+          isHook: e.isHook,
+          clipIndex: typeof e.clipIndex === 'number' ? e.clipIndex : null,
+          cols: isPov ? [] : toDisplayCols(displayText, e.isHook ? 11 : 12),
+          start: i === 0 ? 0 : Math.max(0, Number(whisperTimings[i].start) || 0),
+          end: i === entries.length - 1 ? totalDurationSec : Math.max(0.3, Number(whisperTimings[i].end) || totalDurationSec)
+        };
+      });
     }
 
     // 2. フォールバック：モーラ数（または英語語数）比率＋AudioBuffer実波形の息継ぎ無音スナップ
@@ -1677,14 +1685,17 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     }
     boundaries.push(totalDurationSec);
 
-    return entries.map((e, i) => ({
-      text: e.text,
-      isHook: e.isHook,
-      clipIndex: typeof e.clipIndex === 'number' ? e.clipIndex : null,
-      cols: isPov ? [] : toDisplayCols(e.text, e.isHook ? 11 : 12),
-      start: boundaries[i],
-      end: boundaries[i + 1]
-    }));
+    return entries.map((e, i) => {
+      const displayText = translatedOverride ? translatedOverride[i] : e.text;
+      return {
+        text: displayText,
+        isHook: e.isHook,
+        clipIndex: typeof e.clipIndex === 'number' ? e.clipIndex : null,
+        cols: isPov ? [] : toDisplayCols(displayText, e.isHook ? 11 : 12),
+        start: boundaries[i],
+        end: boundaries[i + 1]
+      };
+    });
   };
 
   const subtitleTimeline = buildSubtitleTimeline(hookStr, scriptStr, segmentReadings, serverSubtitleTimings, audioBuf, durationSec);
@@ -2375,6 +2386,7 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
       Array.isArray(data.subtitleTimings) ? data.subtitleTimings : null,
       {
         mode: isPov ? 'en_inbound_pov' : 'ja_domestic',
+        translatedSegments: Array.isArray(data.translatedSegments) ? data.translatedSegments : null,
         ambientSound,
         ambientVolume,
         footstepSfx,
