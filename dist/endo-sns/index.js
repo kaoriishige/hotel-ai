@@ -1352,7 +1352,7 @@ async function generatePovVideoClipsForItems(items, falModel, statusEl) {
           motionPreset: item.motionPreset || 'auto',
           memo: item.memo || '',
           model: falModel,
-          duration: 5
+          duration: 4
         })
       });
       const startData = await startRes.json();

@@ -18,7 +18,7 @@ const FAL_MODELS = {
       image_url: imageUrl,
       aspect_ratio: '9:16',
       resolution: '720p',
-      duration: String(duration || 5),
+      duration: String(duration || 4),
       generate_audio: false
     })
   },
@@ -31,7 +31,7 @@ const FAL_MODELS = {
       image_url: imageUrl,
       aspect_ratio: '9:16',
       resolution: '720p',
-      duration: String(duration || 5),
+      duration: String(Math.max(5, Number(duration) || 5)),
       enable_audio: false
     })
   },
@@ -42,7 +42,7 @@ const FAL_MODELS = {
       prompt,
       image_url: imageUrl,
       resolution: '768P',
-      duration: String(duration || 6),
+      duration: String(Math.max(6, Number(duration) || 6)),
       prompt_optimizer: false
     })
   },
@@ -54,7 +54,7 @@ const FAL_MODELS = {
       negative_prompt: negativePrompt,
       image_url: imageUrl,
       aspect_ratio: '9:16',
-      duration: String(duration || 5)
+      duration: String(Math.max(5, Number(duration) || 5))
     })
   }
 };
@@ -131,7 +131,7 @@ exports.handler = async (event) => {
       motionPreset = 'auto',
       memo = '',
       model = 'seedance-1.5-pro',
-      duration = 5
+      duration = 4
     } = body || {};
 
     if (!imageBase64) {
