@@ -1,6 +1,6 @@
 const { generateVoiceFromText } = require('./_lib-endo/gemini-tts');
 const { generateVoiceFromCartesia } = require('./_lib-endo/cartesia-tts');
-const { generateVoiceFromFalMinimax } = require('./_lib-endo/fal-minimax-tts');
+const { generateVoiceFromFalMinimax, startFalMinimaxVoiceJob, checkFalMinimaxVoiceJob } = require('./_lib-endo/fal-minimax-tts');
 const { resolveJapaneseReading } = require('./_lib-endo/reading-resolver');
 const { alignSubtitlesWithWhisper } = require('./_lib-endo/whisper-aligner');
 const { getDb } = require('./_lib-endo/firebase-admin');
@@ -8,10 +8,15 @@ const { ok, badRequest, methodNotAllowed, parseBody, json } = require('./_lib-en
 const { z } = require('zod');
 
 const schema = z.object({
-  text: z.string().min(1, 'Text is required'),
+  action: z.enum(['sync', 'start', 'poll']).optional().default('sync'),
+  text: z.string().optional(),
   language: z.enum(['ja', 'en']).optional().default('ja'),
   subtitleSegments: z.array(z.string()).optional(),
+  segmentReadings: z.array(z.string()).optional(),
   spokenTextOverride: z.string().optional(),
+  statusUrl: z.string().optional(),
+  responseUrl: z.string().optional(),
+  requestId: z.string().optional(),
   submissionId: z.string().optional(),
   voiceName: z.string().optional().default('Charon')
 });
@@ -23,6 +28,55 @@ exports.handler = async (event) => {
   try {
     const payload = schema.parse(parseBody(event));
     const language = payload.language === 'en' ? 'en' : 'ja';
+    const hasFalKey = Boolean(process.env.FAL_API_KEY || process.env.FAL_KEY);
+
+    // =========================================================
+    // ポーリング確認（action === 'poll'）：10秒タイムアウト完全回避
+    // =========================================================
+    if (payload.action === 'poll') {
+      if (!payload.statusUrl || !payload.responseUrl) {
+        return badRequest('statusUrl と responseUrl が必要です');
+      }
+      const checked = await checkFalMinimaxVoiceJob(payload.statusUrl, payload.responseUrl);
+      if (checked.status === 'FAILED') {
+        return json(500, { error: checked.error || '音声生成が失敗しました' });
+      }
+      if (checked.status !== 'COMPLETED') {
+        return ok({ ok: true, status: checked.status, requestId: payload.requestId });
+      }
+
+      // 完了時は Whisper 実測タイムスタンプを算出して返却（最大6秒制限で安全）
+      let subtitleTimings = null;
+      let timingAlignedBy = 'fallback';
+      if (checked.audioBuffer && Array.isArray(payload.subtitleSegments) && payload.subtitleSegments.length > 0) {
+        const aligned = await alignSubtitlesWithWhisper(
+          checked.audioBuffer,
+          payload.subtitleSegments,
+          payload.segmentReadings || [],
+          language,
+          checked.contentType || 'audio/mpeg'
+        );
+        if (aligned && Array.isArray(aligned.timings) && aligned.timings.length === payload.subtitleSegments.length) {
+          subtitleTimings = aligned.timings;
+          timingAlignedBy = aligned.alignedBy;
+        }
+      }
+
+      return ok({
+        ok: true,
+        status: 'COMPLETED',
+        audioUrl: checked.audioUrl,
+        audioDataUrl: checked.audioDataUrl,
+        ttsProvider: 'fal-minimax-speech-2.8-hd',
+        subtitleTimings,
+        timingAlignedBy
+      });
+    }
+
+    if (!payload.text || !payload.text.trim()) {
+      return badRequest('Text is required');
+    }
+
     const filename = `voice_${payload.submissionId || Date.now()}_${payload.voiceName}_${language}.wav`;
 
     // 英語モード時は reading-resolver.js（日本語ひらがな変換）を完全スキップし、そのまま英語で発話
@@ -50,7 +104,27 @@ exports.handler = async (event) => {
       checkedReadings = resolved.checkedReadings || [];
       remainingKanjiCount = resolved.remainingKanjiCount || 0;
     }
-    console.log(`[generate-voice] lang=${language} resolvedBy=${resolvedBy} (remainingKanji=${remainingKanjiCount}, segs=${segmentReadings.length}): "${spokenText.substring(0, 50)}..."`);
+    console.log(`[generate-voice] action=${payload.action} lang=${language} resolvedBy=${resolvedBy} (remainingKanji=${remainingKanjiCount}, segs=${segmentReadings.length})`);
+
+    // =========================================================
+    // 非同期ジョブ開始（action === 'start' & FAL_API_KEYあり）
+    // =========================================================
+    if (payload.action === 'start' && hasFalKey) {
+      const job = await startFalMinimaxVoiceJob(spokenText, { language });
+      return ok({
+        ok: true,
+        status: 'PENDING',
+        requestId: job.requestId,
+        statusUrl: job.statusUrl,
+        responseUrl: job.responseUrl,
+        ttsProvider: 'fal-minimax-speech-2.8-hd',
+        spokenText,
+        segmentReadings,
+        readingResolvedBy: resolvedBy,
+        checkedReadings,
+        remainingKanjiCount
+      });
+    }
 
     // 音声生成優先順位:
     // 1. fal.ai MiniMax Speech 2.8 HD（遠藤正俊オーナー本人クローン声・日本語/英語対応・従量課金約3円/本）

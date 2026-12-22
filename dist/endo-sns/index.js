@@ -1923,6 +1923,7 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
       })();
 
     const reqBody = {
+      action: 'start',
       text: fullVoiceText,
       language,
       subtitleSegments,
@@ -1932,13 +1933,65 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
       reqBody.spokenTextOverride = spokenTextOverride.trim();
     }
 
+    const safeParseJsonResponse = async (response) => {
+      const raw = await response.text();
+      try {
+        return JSON.parse(raw);
+      } catch {
+        throw new Error(`サーバー応答エラー (HTTP ${response.status})。時間をおいて再度お試しください。`);
+      }
+    };
+
     const res = await fetch('/.netlify/functions/generate-voice', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(reqBody)
     });
-    const data = await res.json();
-    if (!res.ok || !data.audioUrl) {
+    let data = await safeParseJsonResponse(res);
+    if (!res.ok) {
+      throw new Error(data.error || 'クローン音声の生成に失敗しました');
+    }
+
+    // 非同期Queueジョブの場合は完了までポーリング（Netlify 10秒タイムアウトを完全回避）
+    if (data.status === 'PENDING' && data.statusUrl && data.responseUrl) {
+      const startMeta = { ...data };
+      let completedData = null;
+      for (let attempt = 1; attempt <= 45; attempt++) {
+        await new Promise(r => setTimeout(r, 1800));
+        if (statusEl) {
+          statusEl.textContent = isPov
+            ? `🌏 遠藤オーナー本人クローン英語音声を生成中... (${Math.round(attempt * 1.8)}秒)`
+            : `🎙️ 遠藤オーナー本人クローン音声を生成中... (${Math.round(attempt * 1.8)}秒)`;
+        }
+        const pollRes = await fetch('/.netlify/functions/generate-voice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'poll',
+            requestId: startMeta.requestId,
+            statusUrl: startMeta.statusUrl,
+            responseUrl: startMeta.responseUrl,
+            language,
+            subtitleSegments,
+            segmentReadings: startMeta.segmentReadings || []
+          })
+        });
+        const pollData = await safeParseJsonResponse(pollRes);
+        if (!pollRes.ok) {
+          throw new Error(pollData.error || '音声生成の確認中にエラーが発生しました');
+        }
+        if (pollData.status === 'COMPLETED' && pollData.audioUrl) {
+          completedData = { ...startMeta, ...pollData };
+          break;
+        }
+      }
+      if (!completedData) {
+        throw new Error('音声生成がタイムアウトしました。もう一度お試しください。');
+      }
+      data = completedData;
+    }
+
+    if (!data.audioUrl) {
       throw new Error(data.error || 'クローン音声の生成に失敗しました');
     }
 
