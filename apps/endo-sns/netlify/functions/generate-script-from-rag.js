@@ -660,6 +660,165 @@ function auditScriptQuality(scriptData, theme) {
   };
 }
 
+/**
+ * インバウンド英語POVショート動画用：OpenAI / Gemini プロンプト＆生成
+ */
+function buildInboundEnglishSystemPrompt(inboundTarget) {
+  const targetGuidance = inboundTarget === 'in_trip_winter'
+    ? 'TARGET AUDIENCE: International travelers CURRENTLY IN JAPAN (In-Trip / Winter). Focus on accessible winter snow corridors, scenic local trains, authentic off-the-beaten-path experiences they can visit RIGHT NOW, with practical access/season/price info.'
+    : 'TARGET AUDIENCE: Overseas travelers PLANNING A FUTURE TRIP TO JAPAN (Pre-Trip / Summer). Focus on inspiring curiosity to book a summer highland/mountain/lake/forest journey along the Oku-Nihon Silver Route, with practical open-season/price/booking-window info.';
+
+  return `You are an elite documentary producer creating 15-30 second vertical first-person POV smartphone Shorts (TikTok / Reels / YouTube Shorts) for international audiences.
+
+[NARRATOR PERSONA: Masatoshi Endo]
+- Forestry Ph.D. (Utah State, Wisconsin, North Carolina State), studied forestry at 4,000m in the Colombian Andes, led reforestation projects across North/South America, Southeast Asia, China, and Australia.
+- Left corporate life in his 50s to guide slow, authentic journeys into rural Japan (Oku-Nihon Silver Route: Shiobara, Hinoemata, Oze, Lake Okutadami, Tadami Line, Showa Village, Minami-Aizu, Uonuma).
+- Voice & tone: Calm, grounded, observant, authentic first-person wonder — like a knowledgeable local friend walking right beside the viewer with a smartphone.
+
+${targetGuidance}
+
+[STRICT RULES]
+1. NEVER promote any specific ryokan, hotel rooms, hotel dinner, or sales pitches (strictly zero hotel advertising). Focus purely on the place, nature, local culture, and real first-person experience.
+2. NEVER use cheesy tourism cliches ("Welcome to Japan!", "You must visit!", "Hidden gem you won't believe!").
+3. STRUCTURE (15-30 seconds total, 45-75 English words total):
+   - hook (first 3 seconds, 4-10 words): A punchy number or rarity hook that stops the scroll. Example: "Only 137 days a year." / "Population 500. Three centuries of tradition."
+   - script (40-65 words):
+     * First half: First-person POV sensory wonder ("Stepping onto this boat...", "Walking through four-meter snow walls...") grounded in Masatoshi Endo's quiet perspective on nature and human life.
+     * Final sentence: Concrete practical info (open months/season, approximate fare or travel time, and a concise booking/route tip).
+4. Return ONLY valid JSON:
+{
+  "researchSummary": "Concise English factual summary (season, numbers, location facts)",
+  "keywords": ["#OkuNihon", "#HiddenJapan", "#JapanTravel", "#POVJapan", ... (6-8 tags)],
+  "hook": "Short 3-second English hook with number/rarity",
+  "script": "40-65 word English POV narration ending with practical season/price/route info"
+}`;
+}
+
+async function fetchInboundEnglishScript(openaiKey, geminiKey, theme, inboundTarget, matchedData, imageMemos = []) {
+  const systemPrompt = buildInboundEnglishSystemPrompt(inboundTarget);
+  const memoContext = Array.isArray(imageMemos) && imageMemos.length > 0
+    ? `\n[User Scene Notes from Uploaded Photos]\n${imageMemos.map((m, i) => `Photo ${i + 1}: ${m}`).join('\n')}\n`
+    : '';
+  const knowledgeContext = matchedData
+    ? `\n[Reference Facts]\n${matchedData.researchSummary}\n`
+    : '';
+  const userPrompt = `[Theme / Location]\n${theme}${knowledgeContext}${memoContext}`;
+
+  if (openaiKey) {
+    try {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openaiKey}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          temperature: 0.7,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const parsed = JSON.parse(data.choices[0].message.content);
+        if (parsed.hook && parsed.script) return parsed;
+      }
+    } catch (err) {
+      console.warn('[generate-script-from-rag] English OpenAI failed:', err.message);
+    }
+  }
+
+  if (geminiKey) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+          generationConfig: {
+            temperature: 0.7,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+        if (parsed.hook && parsed.script) return parsed;
+      }
+    } catch (err) {
+      console.warn('[generate-script-from-rag] English Gemini failed:', err.message);
+    }
+  }
+
+  // フォールバック英語台本
+  const isWinter = inboundTarget === 'in_trip_winter';
+  return {
+    researchSummary: `${theme} — First-person POV nature & cultural route in Oku-Nihon Silver Route, Japan.`,
+    keywords: ['#OkuNihon', '#JapanPOV', '#RuralJapan', '#SlowTravelJapan', '#HiddenJapan', '#JapanNature'],
+    hook: isWinter ? 'Four meters of snow. Still open today.' : 'Only 137 days a year.',
+    script: isWinter
+      ? `Walking into ${theme} in deep winter, the only sound is snow under my boots. No crowds, no rush—just cold mountain air and quiet villages that have lived with snow for centuries. Access via local JR train from Tokyo takes about three hours; winter rail passes cover the route through March.`
+      : `Stepping into ${theme} after the snow melts feels like entering another century. As a forester, I have walked mountains worldwide, yet this stillness hits differently. Open from late May to October, local boat and trail passes start around 1,500 yen—book your summer route early.`
+  };
+}
+
+function auditEnglishScriptQuality(scriptData) {
+  const hook = String(scriptData.hook || '');
+  const script = String(scriptData.script || '');
+  const words = `${hook} ${script}`.trim().split(/\s+/).filter(Boolean);
+  const wordCount = words.length;
+  const estimatedSeconds = (wordCount / 2.6).toFixed(1);
+  const hasNumber = /\d+|one|two|three|four|five|hundred|thousand|century|centuries/i.test(hook + ' ' + script);
+  const hasPractical = /open|month|season|yen|usd|\$|train|bus|hour|book|pass|march|may|october|summer|winter|route/i.test(script);
+  const prWords = ['akasawa ryokan', 'book our room', 'hotel dinner', 'check-in'];
+  const prHit = prWords.filter(w => (hook + ' ' + script).toLowerCase().includes(w));
+
+  let score = 100;
+  const checks = [
+    {
+      name: '冒頭3秒フック（数字・希少性）',
+      pass: hasNumber,
+      detail: hasNumber ? '数字・希少性ワードを検知しました。' : '数字や期間のフックを追加すると維持率が上がります。'
+    },
+    {
+      name: '実用情報（期間・料金・導線）',
+      pass: hasPractical,
+      detail: hasPractical ? '末尾に季節・料金・アクセス等の実用情報が含まれています。' : '期間・料金・アクセス情報を1文添えると効果的です。'
+    },
+    {
+      name: '旅館PR・宣伝排除（AGENTS.md厳格遵守）',
+      pass: prHit.length === 0,
+      detail: prHit.length === 0 ? '旅館宣伝ワード 0件。純粋な一人称POV体験として合格。' : `宣伝語を検知: ${prHit.join(', ')}`
+    },
+    {
+      name: '英語ショート尺（15〜30秒目安）',
+      pass: wordCount >= 35 && wordCount <= 90,
+      detail: `総語数 ${wordCount} words（推定尺: 約${estimatedSeconds}秒）。`
+    }
+  ];
+  if (!hasNumber) score -= 10;
+  if (!hasPractical) score -= 10;
+  if (prHit.length > 0) score -= 30;
+  if (wordCount < 35 || wordCount > 90) score -= 10;
+
+  return {
+    status: score >= 90 ? 'EXCELLENT' : score >= 75 ? 'PASS' : 'WARNING',
+    score: Math.max(50, score),
+    scriptLength: wordCount,
+    estimatedSeconds,
+    checks,
+    message: score >= 75
+      ? 'インバウンド英語POVショート動画の品質基準をクリアしました。'
+      : '語数や実用情報を少し調整してから生成することをおすすめします。'
+  };
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST' && event.httpMethod !== 'GET') {
     return { statusCode: 405, body: 'Method Not Allowed' };
@@ -669,10 +828,27 @@ exports.handler = async (event) => {
 
   const body = event.body ? JSON.parse(event.body || '{}') : {};
   const theme = (body.theme || event.queryStringParameters?.theme || '奥日本シルバールート').trim();
+  const mode = body.mode || event.queryStringParameters?.mode || 'ja_domestic';
+  const inboundTarget = body.inboundTarget || 'pre_trip_summer';
+  const imageMemos = Array.isArray(body.imageMemos) ? body.imageMemos : [];
   const matchedData = findMatchedKnowledge(theme);
 
   const openaiKey = process.env.OPENAI_API_KEY || process.env.OPEN_AI_API;
   const geminiKey = process.env.GEMINI_API_KEY;
+
+  // インバウンド英語POVモード
+  if (mode === 'en_inbound_pov') {
+    const enData = await fetchInboundEnglishScript(openaiKey, geminiKey, theme, inboundTarget, matchedData, imageMemos);
+    enData.audit = auditEnglishScriptQuality(enData);
+    return {
+      statusCode: 200,
+      headers: {
+        'Content-Type': 'application/json',
+        'Access-Control-Allow-Origin': '*'
+      },
+      body: JSON.stringify(enData)
+    };
+  }
 
   let scriptData = null;
 

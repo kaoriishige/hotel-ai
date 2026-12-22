@@ -67,8 +67,71 @@ if (simpleTag) {
 // ==========================================================
 let currentOptimizedAvatarBase64 = null;
 let currentRawAvatarFile = null;
-let facelessBgItems = []; // [{ id, file, name, optimizedBase64 }] 最大5枚
-const MAX_FACELESS_IMAGES = 5;
+let facelessBgItems = []; // [{ id, file, name, optimizedBase64, motionPreset, memo, povVideoUrl }]
+const MAX_FACELESS_IMAGES_JA = 5;
+const MAX_FACELESS_IMAGES_POV = 12;
+
+function getAppMode() {
+  return document.querySelector('input[name="appMode"]:checked')?.value || 'ja_domestic';
+}
+
+function isInboundPovMode() {
+  return getAppMode() === 'en_inbound_pov';
+}
+
+function getMaxFacelessImages() {
+  return isInboundPovMode() ? MAX_FACELESS_IMAGES_POV : MAX_FACELESS_IMAGES_JA;
+}
+
+function updateAppModeUI() {
+  const isPov = isInboundPovMode();
+  const inboundTargetPanel = document.getElementById('inboundTargetPanel');
+  const inboundPovSettingsPanel = document.getElementById('inboundPovSettingsPanel');
+  const mediaFilesLabel = document.getElementById('mediaFilesLabel');
+  const mediaFilesHint = document.getElementById('mediaFilesHint');
+  const step4Title = document.getElementById('step4Title');
+  const genBtn = document.getElementById('generateFacelessVideoBtn');
+  const hookEl = document.getElementById('hookText');
+  const scriptEl = document.getElementById('ownerComment');
+  const ragBtn = document.getElementById('generateRagBtn');
+
+  if (inboundTargetPanel) inboundTargetPanel.style.display = isPov ? 'block' : 'none';
+  if (inboundPovSettingsPanel) inboundPovSettingsPanel.style.display = isPov ? 'flex' : 'none';
+
+  if (isPov) {
+    // 英語POVモードでは顔出しなしモードへ自動切替
+    const facelessRadio = document.querySelector('input[name="videoStyleMode"][value="faceless"]');
+    if (facelessRadio && !facelessRadio.checked) {
+      facelessRadio.checked = true;
+      if (typeof updateVideoStyleUI === 'function') updateVideoStyleUI();
+    }
+    // 英語POVモードは9:16中央カバークロップを標準選択
+    const coverRadio = document.querySelector('input[name="cropMode"][value="cover"]');
+    if (coverRadio) coverRadio.checked = true;
+
+    if (mediaFilesLabel) mediaFilesLabel.textContent = '📸 POV用写真をまとめてアップロード（3〜12枚推奨・全比率自動9:16カバー変換）:';
+    if (mediaFilesHint) mediaFilesHint.textContent = '💡 横長16:9・4:3・正方形・縦長すべて自動で1080×1920（9:16）へ中央クロップ。画像ごとに動きプリセットとメモを指定できます。';
+    if (step4Title) step4Title.textContent = '🌏 インバウンド英語POVショート動画制作（Cartesia英語＋手持ちPOV）';
+    if (genBtn) genBtn.textContent = '🌏 英語POVショート動画を制作する（9:16・英語音声＆テロップ）';
+    if (ragBtn) ragBtn.textContent = '🤖 このテーマで英語POV台本をAI生成する ➔';
+    if (hookEl) hookEl.placeholder = 'Example: Only 137 days a year.';
+    if (scriptEl) scriptEl.placeholder = 'Enter 15-30s English POV script (45-75 words) or click AI generate above.';
+  } else {
+    if (mediaFilesLabel) mediaFilesLabel.textContent = '📸 背景用の風景・自然写真をアップロード（2〜3枚推奨・最大5枚・横長も自動9:16対応）:';
+    if (mediaFilesHint) mediaFilesHint.textContent = '💡 2〜3枚まとめて選択することも、1枚ずつ追加することもできます。音声の長さに合わせて滑らかにクロスフェード切り替えしながら動画を生成します。';
+    if (step4Title) step4Title.textContent = '🎙️ 顔出しなしショート動画制作（クローン音声＋背景）';
+    if (genBtn) genBtn.textContent = '🎙️ 顔出しなしショート動画を制作する（クローン音声＋背景）';
+    if (ragBtn) ragBtn.textContent = '🤖 このテーマ・地名を深層調査して台本をAI出力する ➔';
+    if (hookEl) hookEl.placeholder = '例：pH2.1の強酸性。地球の熱が、人のプライドを溶かす。';
+    if (scriptEl) scriptEl.placeholder = 'ここに本人の台本を入力するか、「🤖 このテーマ・地名を深層調査して台本をAI出力する」を押すと自動入力されます。';
+  }
+
+  if (typeof renderFacelessImagesList === 'function') renderFacelessImagesList();
+}
+
+document.querySelectorAll('input[name="appMode"]').forEach(radio => {
+  radio.addEventListener('change', updateAppModeUI);
+});
 
 async function convertImageTo916Vertical(fileOrDataUrl, mode = 'cover', colorFilter = 'normal') {
   return new Promise((resolve, reject) => {
@@ -345,16 +408,30 @@ function renderFacelessImagesList() {
   }
 
   container.style.display = 'block';
+  const maxImgs = getMaxFacelessImages();
+  const isPov = isInboundPovMode();
   if (countEl) {
-    countEl.textContent = `🖼️ 選択中の背景画像: ${facelessBgItems.length}枚（最大${MAX_FACELESS_IMAGES}枚・順番通りに切り替え）`;
+    countEl.textContent = isPov
+      ? `🖼️ POV用画像: ${facelessBgItems.length}枚（3〜12枚推奨・最大${maxImgs}枚・自動9:16カバー済み）`
+      : `🖼️ 選択中の背景画像: ${facelessBgItems.length}枚（最大${maxImgs}枚・順番通りに切り替え）`;
   }
 
   listEl.innerHTML = facelessBgItems.map((item, idx) => `
-    <div style="width: 78px; background: #0f172a; border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-      <div style="position: relative; width: 68px; height: 112px; border-radius: 5px; overflow: hidden; background: #000;">
+    <div style="width: ${isPov ? '138px' : '78px'}; background: #0f172a; border: 1px solid ${isPov ? 'rgba(56, 189, 248, 0.45)' : 'rgba(16, 185, 129, 0.4)'}; border-radius: 8px; padding: 5px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+      <div style="position: relative; width: ${isPov ? '92px' : '68px'}; height: ${isPov ? '140px' : '112px'}; border-radius: 5px; overflow: hidden; background: #000;">
         <img src="${item.optimizedBase64}" alt="${idx + 1}枚目" style="width: 100%; height: 100%; object-fit: cover;" />
-        <span style="position: absolute; top: 3px; left: 3px; background: rgba(16, 185, 129, 0.9); color: #052e16; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px;">${idx + 1}枚目</span>
+        <span style="position: absolute; top: 3px; left: 3px; background: ${isPov ? 'rgba(56, 189, 248, 0.92)' : 'rgba(16, 185, 129, 0.9)'}; color: #052e16; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px;">${idx + 1}枚目</span>
       </div>
+      ${isPov ? `
+        <select data-field="motionPreset" data-idx="${idx}" style="width: 100%; font-size: 10px; padding: 3px 4px; border-radius: 4px; background: #1e293b; color: #f8fafc; border: 1px solid #334155;">
+          <option value="auto" ${(item.motionPreset || 'auto') === 'auto' ? 'selected' : ''}>✨ 自動判定</option>
+          <option value="walk_forward" ${item.motionPreset === 'walk_forward' ? 'selected' : ''}>🚶 walk_forward</option>
+          <option value="boat_pov" ${item.motionPreset === 'boat_pov' ? 'selected' : ''}>🚤 boat_pov</option>
+          <option value="car_window" ${item.motionPreset === 'car_window' ? 'selected' : ''}>🚃 car_window</option>
+          <option value="look_around_subtle" ${item.motionPreset === 'look_around_subtle' ? 'selected' : ''}>👀 look_around</option>
+        </select>
+        <input type="text" data-field="memo" data-idx="${idx}" value="${String(item.memo || '').replace(/"/g, '&quot;')}" placeholder="任意メモ (例: 雪道)" style="width: 100%; font-size: 10px; padding: 3px 5px; border-radius: 4px; background: #0b1120; color: #e2e8f0; border: 1px solid #334155; box-sizing: border-box;" />
+      ` : ''}
       <div style="display: flex; gap: 3px; width: 100%; justify-content: center;">
         <button type="button" data-action="left" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} style="background: #1e293b; border: 1px solid #334155; color: ${idx === 0 ? '#475569' : '#e2e8f0'}; font-size: 10px; padding: 1px 5px; border-radius: 4px; cursor: ${idx === 0 ? 'default' : 'pointer'};">◀</button>
         <button type="button" data-action="right" data-idx="${idx}" ${idx === facelessBgItems.length - 1 ? 'disabled' : ''} style="background: #1e293b; border: 1px solid #334155; color: ${idx === facelessBgItems.length - 1 ? '#475569' : '#e2e8f0'}; font-size: 10px; padding: 1px 5px; border-radius: 4px; cursor: ${idx === facelessBgItems.length - 1 ? 'default' : 'pointer'};">▶</button>
@@ -362,6 +439,19 @@ function renderFacelessImagesList() {
       </div>
     </div>
   `).join('');
+
+  listEl.querySelectorAll('select[data-field="motionPreset"]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const idx = Number(sel.getAttribute('data-idx'));
+      if (facelessBgItems[idx]) facelessBgItems[idx].motionPreset = sel.value;
+    });
+  });
+  listEl.querySelectorAll('input[data-field="memo"]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const idx = Number(inp.getAttribute('data-idx'));
+      if (facelessBgItems[idx]) facelessBgItems[idx].memo = inp.value;
+    });
+  });
 
   listEl.querySelectorAll('button[data-action]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -384,22 +474,23 @@ async function addFacelessImages(fileList) {
   const imageFiles = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
   if (imageFiles.length === 0) return;
 
-  const remaining = MAX_FACELESS_IMAGES - facelessBgItems.length;
+  const maxImgs = getMaxFacelessImages();
+  const remaining = maxImgs - facelessBgItems.length;
   if (remaining <= 0) {
-    alert(`背景画像は最大${MAX_FACELESS_IMAGES}枚までです。不要な画像を削除してから追加してください。`);
+    alert(`背景画像は最大${maxImgs}枚までです。不要な画像を削除してから追加してください。`);
     return;
   }
 
   const targetFiles = imageFiles.slice(0, remaining);
   if (imageFiles.length > remaining) {
-    alert(`最大${MAX_FACELESS_IMAGES}枚までのため、先頭の${remaining}枚のみ追加します。`);
+    alert(`最大${maxImgs}枚までのため、先頭の${remaining}枚のみ追加します。`);
   }
 
-  const mode = document.querySelector('input[name="cropMode"]:checked')?.value || 'cover';
+  const mode = isInboundPovMode() ? 'cover' : (document.querySelector('input[name="cropMode"]:checked')?.value || 'cover');
   const colorFilter = document.querySelector('input[name="colorFilter"]:checked')?.value || 'normal';
   const previewStatus = document.getElementById('avatarPreviewStatus');
   if (previewStatus) {
-    previewStatus.textContent = `⏳ ${targetFiles.length}枚の画像を9:16縦型へ最適化中...`;
+    previewStatus.textContent = `⏳ ${targetFiles.length}枚の画像を9:16縦型（1080×1920）へ最適化中...`;
     previewStatus.style.color = '#38bdf8';
   }
 
@@ -410,7 +501,10 @@ async function addFacelessImages(fileList) {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         file,
         name: file.name,
-        optimizedBase64
+        optimizedBase64,
+        motionPreset: 'auto',
+        memo: '',
+        povVideoUrl: null
       });
     } catch (err) {
       console.error('画像変換エラー:', file.name, err);
@@ -527,15 +621,26 @@ if (generateRagBtn) {
       return;
     }
 
-    generateRagBtn.textContent = '🔎 泉質・歴史・自然・SNS検索ワードを深層調査中...';
+    const isPov = isInboundPovMode();
+    const inboundTarget = document.querySelector('input[name="inboundTarget"]:checked')?.value || 'pre_trip_summer';
+    const imageMemos = facelessBgItems.map(it => it.memo).filter(Boolean);
+
+    generateRagBtn.textContent = isPov
+      ? '🌏 インバウンド英語POV台本をAI生成中...'
+      : '🔎 歴史・自然・SNS検索ワードを深層調査中...';
     generateRagBtn.disabled = true;
-    setMessage('AIが泉質・歴史・自然環境・SNS検索トレンドを深層リサーチしています...', false);
+    setMessage(isPov ? 'インバウンド向け英語POV台本を生成しています...' : 'AIが歴史・自然環境・SNS検索トレンドを深層リサーチしています...', false);
 
     try {
       const response = await fetch('/.netlify/functions/generate-script-from-rag', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ theme })
+        body: JSON.stringify({
+          theme,
+          mode: isPov ? 'en_inbound_pov' : 'ja_domestic',
+          inboundTarget,
+          imageMemos
+        })
       });
       const responseText = await response.text();
       let data;
@@ -584,7 +689,9 @@ if (generateRagBtn) {
       alert('エラー: ' + err.message);
       setMessage('生成に失敗しました: ' + err.message, true);
     } finally {
-      generateRagBtn.textContent = '🤖 このテーマ・地名を深層調査して台本をAI出力する ➔';
+      generateRagBtn.textContent = isInboundPovMode()
+        ? '🤖 このテーマで英語POV台本をAI生成する ➔'
+        : '🤖 このテーマ・地名を深層調査して台本をAI出力する ➔';
       generateRagBtn.disabled = false;
     }
   });
@@ -793,17 +900,197 @@ function splitIntoSubtitleChunks(text, maxChunkLen = 26) {
   return merged;
 }
 
-function buildSubtitleEntries(hookTextVal, scriptTextVal) {
+function splitEnglishSubtitleChunks(text, maxWords = 8) {
+  const cleaned = stripHashtagsForVideo(text);
+  if (!cleaned) return [];
+  const rawSentences = cleaned
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const chunks = [];
+  for (const sentence of rawSentences) {
+    const words = sentence.split(/\s+/).filter(Boolean);
+    if (words.length <= maxWords) {
+      chunks.push(sentence);
+      continue;
+    }
+    const clauses = sentence.split(/(?<=,)\s+/).map(s => s.trim()).filter(Boolean);
+    let bufWords = [];
+    for (const clause of clauses) {
+      const cWords = clause.split(/\s+/).filter(Boolean);
+      if (bufWords.length === 0) {
+        bufWords = cWords;
+      } else if (bufWords.length + cWords.length <= maxWords) {
+        bufWords = bufWords.concat(cWords);
+      } else {
+        chunks.push(bufWords.join(' '));
+        bufWords = cWords;
+      }
+      while (bufWords.length > maxWords + 2) {
+        chunks.push(bufWords.slice(0, maxWords).join(' '));
+        bufWords = bufWords.slice(maxWords);
+      }
+    }
+    if (bufWords.length > 0) chunks.push(bufWords.join(' '));
+  }
+  return chunks;
+}
+
+function buildSubtitleEntries(hookTextVal, scriptTextVal, language = 'ja') {
   const entries = [];
   const cleanHook = stripHashtagsForVideo(hookTextVal);
   if (cleanHook) {
     entries.push({ text: cleanHook, isHook: true });
   }
-  const scriptChunks = splitIntoSubtitleChunks(scriptTextVal, 26);
+  const scriptChunks = language === 'en'
+    ? splitEnglishSubtitleChunks(scriptTextVal, 8)
+    : splitIntoSubtitleChunks(scriptTextVal, 26);
   for (const chunk of scriptChunks) {
     entries.push({ text: chunk, isHook: false });
   }
   return entries;
+}
+
+// Web Audio API で環境音（雪・風・船・渓流）を生成し、ナレーション裏へ薄くミックスする
+async function startAmbientAudioTrack(audioCtx, dest, ambientType, volume, startTimeSec, durationSec) {
+  if (!ambientType || ambientType === 'none' || volume <= 0) return null;
+
+  const gainNode = audioCtx.createGain();
+  gainNode.gain.setValueAtTime(Math.max(0.01, Math.min(0.45, Number(volume) || 0.15)), startTimeSec);
+  gainNode.connect(dest);
+
+  // 渓流は既存の bgm-river.wav を優先利用
+  if (ambientType === 'river') {
+    try {
+      const res = await fetch('bgm-river.wav');
+      if (res.ok) {
+        const buf = await audioCtx.decodeAudioData(await res.arrayBuffer());
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(gainNode);
+        src.start(startTimeSec);
+        return { stop: () => { try { src.stop(); } catch {} } };
+      }
+    } catch {}
+  }
+
+  // ピンクノイズベースの自然な環境音シンセ（snow / wind / boat / riverフォールバック）
+  const sampleRate = audioCtx.sampleRate;
+  const noiseLen = Math.ceil(sampleRate * Math.min(8, Math.max(4, durationSec)));
+  const noiseBuf = audioCtx.createBuffer(1, noiseLen, sampleRate);
+  const out = noiseBuf.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+  for (let i = 0; i < noiseLen; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.96900 * b2 + white * 0.1538520;
+    b3 = 0.86650 * b3 + white * 0.3104856;
+    b4 = 0.55000 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.0168980;
+    out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+    b6 = white * 0.115926;
+  }
+
+  const noiseSrc = audioCtx.createBufferSource();
+  noiseSrc.buffer = noiseBuf;
+  noiseSrc.loop = true;
+
+  const filter = audioCtx.createBiquadFilter();
+  if (ambientType === 'snow') {
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(340, startTimeSec);
+  } else if (ambientType === 'boat') {
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(420, startTimeSec);
+    filter.Q.setValueAtTime(0.8, startTimeSec);
+  } else {
+    // wind / river fallback
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(ambientType === 'wind' ? 580 : 950, startTimeSec);
+    filter.Q.setValueAtTime(0.6, startTimeSec);
+  }
+
+  const lfo = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  lfo.frequency.setValueAtTime(ambientType === 'boat' ? 0.28 : 0.18, startTimeSec);
+  lfoGain.gain.setValueAtTime(ambientType === 'snow' ? 60 : 180, startTimeSec);
+  lfo.connect(lfoGain);
+  lfoGain.connect(filter.frequency);
+
+  noiseSrc.connect(filter);
+  filter.connect(gainNode);
+  noiseSrc.start(startTimeSec);
+  lfo.start(startTimeSec);
+
+  return {
+    stop: () => {
+      try { noiseSrc.stop(); } catch {}
+      try { lfo.stop(); } catch {}
+    }
+  };
+}
+
+// fal.ai Image-to-Video で各静止画を3〜5秒の9:16 POV動画へ非同期変換する
+async function generatePovVideoClipsForItems(items, falModel, statusEl) {
+  const results = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (statusEl) {
+      statusEl.textContent = `🎥 fal.ai (${falModel}) で AI動画化中 (${i + 1}/${items.length}枚目) - ジョブ投入中...`;
+    }
+    try {
+      const startRes = await fetch('/.netlify/functions/generate-pov-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: item.optimizedBase64,
+          motionPreset: item.motionPreset || 'auto',
+          memo: item.memo || '',
+          model: falModel,
+          duration: 5
+        })
+      });
+      const startData = await startRes.json();
+      if (!startRes.ok || !startData.statusUrl || !startData.responseUrl) {
+        throw new Error(startData.error || 'AI動画化ジョブ開始失敗');
+      }
+
+      let videoUrl = null;
+      for (let attempt = 1; attempt <= 60; attempt++) {
+        await new Promise(r => setTimeout(r, 3000));
+        if (statusEl) {
+          statusEl.textContent = `🎥 fal.ai (${falModel}) で AI動画化中 (${i + 1}/${items.length}枚目 / ${attempt * 3}秒経過)...`;
+        }
+        const checkRes = await fetch('/.netlify/functions/check-pov-video', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requestId: startData.requestId,
+            statusUrl: startData.statusUrl,
+            responseUrl: startData.responseUrl
+          })
+        });
+        const checkData = await checkRes.json();
+        if (checkData.status === 'COMPLETED' && checkData.videoUrl) {
+          videoUrl = checkData.videoUrl;
+          break;
+        }
+        if (checkData.status === 'FAILED') {
+          throw new Error(checkData.error || 'AI動画生成が失敗しました');
+        }
+      }
+
+      item.povVideoUrl = videoUrl;
+      results.push({ ...item, povVideoUrl: videoUrl });
+    } catch (err) {
+      console.warn(`[POV AI動画化] ${i + 1}枚目は静止画フォールバック:`, err.message);
+      results.push({ ...item, povVideoUrl: null });
+    }
+  }
+  return results;
 }
 
 // AudioBuffer の実波形から発話開始/終了と無音区間（息継ぎ・句読点の間）を検出
@@ -892,8 +1179,13 @@ function pickBestVideoMimeType() {
   return { mimeType: 'video/webm', ext: 'webm' };
 }
 
-// ブラウザ内 Canvas + Web Audio API による顔出しなし9:16ショート動画合成（複数枚スライドショー＋MP4録画＋Whisper実測同期テロップ）
-async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr, scriptStr, segmentReadings = [], serverSubtitleTimings = null) {
+// ブラウザ内 Canvas + Web Audio API による顔出しなし9:16ショート動画合成（国内日本語 / インバウンド英語POV両対応）
+async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookStr, scriptStr, segmentReadings = [], serverSubtitleTimings = null, options = {}) {
+  const isPov = options.mode === 'en_inbound_pov';
+  const language = isPov ? 'en' : 'ja';
+  const ambientSound = isPov ? (options.ambientSound || 'wind') : 'none';
+  const ambientVolume = isPov ? (Number(options.ambientVolume) || 0.15) : 0;
+
   const width = 720;
   const height = 1280;
   const canvas = document.createElement('canvas');
@@ -901,20 +1193,50 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
   canvas.height = height;
   const ctx = canvas.getContext('2d');
 
-  const rawList = Array.isArray(bgImagesBase64List)
-    ? bgImagesBase64List.filter(Boolean)
-    : (bgImagesBase64List ? [bgImagesBase64List] : []);
+  // 入力を統一形式 [{ imageSrc, videoUrl, motionPreset }] に正規化
+  const normalizedInputs = (Array.isArray(bgItemsOrBase64List) ? bgItemsOrBase64List : [bgItemsOrBase64List])
+    .filter(Boolean)
+    .map(entry => (typeof entry === 'string'
+      ? { imageSrc: entry, videoUrl: null, motionPreset: 'auto' }
+      : { imageSrc: entry.optimizedBase64 || entry.imageSrc || null, videoUrl: entry.povVideoUrl || entry.videoUrl || null, motionPreset: entry.motionPreset || 'auto' }
+    ));
 
-  const bgImgs = [];
-  for (const src of rawList) {
-    const loaded = await new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = src;
-    });
-    if (loaded) bgImgs.push(loaded);
+  // 各クリップを <video>（AI動画化ON時）または <img> としてプリロード
+  const bgClips = [];
+  for (const inp of normalizedInputs) {
+    let videoElClip = null;
+    if (inp.videoUrl) {
+      videoElClip = await new Promise((resolve) => {
+        const v = document.createElement('video');
+        v.crossOrigin = 'anonymous';
+        v.muted = true;
+        v.playsInline = true;
+        v.loop = true;
+        v.preload = 'auto';
+        const timer = setTimeout(() => resolve(null), 15000);
+        v.oncanplay = () => { clearTimeout(timer); resolve(v); };
+        v.onerror = () => { clearTimeout(timer); resolve(null); };
+        v.src = inp.videoUrl;
+        v.load();
+      });
+    }
+    let imgElClip = null;
+    if (!videoElClip && inp.imageSrc) {
+      imgElClip = await new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = inp.imageSrc;
+      });
+    }
+    if (videoElClip || imgElClip) {
+      bgClips.push({
+        type: videoElClip ? 'video' : 'image',
+        el: videoElClip || imgElClip,
+        motionPreset: inp.motionPreset || 'auto'
+      });
+    }
   }
 
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -992,7 +1314,7 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
   };
 
   const buildSubtitleTimeline = (hookTextVal, scriptTextVal, segReadings, whisperTimings, audioBuffer, totalDurationSec) => {
-    const entries = buildSubtitleEntries(hookTextVal, scriptTextVal);
+    const entries = buildSubtitleEntries(hookTextVal, scriptTextVal, language);
     if (entries.length === 0) return [];
 
     // 1. サーバー側 Whisper API による実測タイムスタンプがある場合は最優先で使用
@@ -1000,17 +1322,23 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
       return entries.map((e, i) => ({
         text: e.text,
         isHook: e.isHook,
-        cols: toDisplayCols(e.text, e.isHook ? 11 : 12),
+        cols: isPov ? [] : toDisplayCols(e.text, e.isHook ? 11 : 12),
         start: i === 0 ? 0 : Math.max(0, Number(whisperTimings[i].start) || 0),
         end: i === entries.length - 1 ? totalDurationSec : Math.max(0.3, Number(whisperTimings[i].end) || totalDurationSec)
       }));
     }
 
-    // 2. フォールバック：モーラ数比率＋AudioBuffer実波形の息継ぎ無音スナップ
+    // 2. フォールバック：モーラ数（または英語語数）比率＋AudioBuffer実波形の息継ぎ無音スナップ
     const { speechStart, speechEnd, pauses } = analyzeSpeechAndPauses(audioBuffer);
     const activeSpeechDur = Math.max(1, speechEnd - speechStart);
 
-    const weights = entries.map((e, i) => calcMoraWeight(segReadings?.[i], e.text, e.isHook));
+    const weights = entries.map((e, i) => {
+      if (isPov) {
+        const wc = e.text.split(/\s+/).filter(Boolean).length;
+        return Math.max(2, wc + (e.isHook ? 1.5 : 0));
+      }
+      return calcMoraWeight(segReadings?.[i], e.text, e.isHook);
+    });
     const totalWeight = weights.reduce((a, b) => a + b, 0);
 
     const boundaries = [0];
@@ -1039,7 +1367,7 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
     return entries.map((e, i) => ({
       text: e.text,
       isHook: e.isHook,
-      cols: toDisplayCols(e.text, e.isHook ? 11 : 12),
+      cols: isPov ? [] : toDisplayCols(e.text, e.isHook ? 11 : 12),
       start: boundaries[i],
       end: boundaries[i + 1]
     }));
@@ -1075,54 +1403,165 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
     });
   };
 
+  // 英語POV用：セーフゾーン（画面中央〜やや下）に太めサンセリフ白文字＋黒影・半透明黒背景を描画
+  const drawEnglishSafeZoneSubtitle = (text, isHook, alpha = 1) => {
+    const clean = String(text || '').trim();
+    if (!clean) return;
+    const fontSize = isHook ? 40 : 34;
+    const lineHeight = Math.round(fontSize * 1.32);
+    const maxTextWidth = width - 136; // TikTok/Reels/Shorts右端UI回避のセーフゾーン幅
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `800 ${fontSize}px "Inter", "Helvetica Neue", "Segoe UI", Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // 単語単位で折り返し（最大3行）
+    const words = clean.split(/\s+/);
+    const lines = [];
+    let current = '';
+    for (const w of words) {
+      const test = current ? `${current} ${w}` : w;
+      if (ctx.measureText(test).width <= maxTextWidth || !current) {
+        current = test;
+      } else {
+        lines.push(current);
+        current = w;
+      }
+    }
+    if (current) lines.push(current);
+    const displayLines = lines.slice(0, 3);
+
+    const maxMeasuredW = Math.max(...displayLines.map(l => ctx.measureText(l).width));
+    const padX = 26;
+    const padY = 18;
+    const boxW = Math.min(width - 80, maxMeasuredW + padX * 2);
+    const boxH = displayLines.length * lineHeight + padY * 2;
+    const boxX = (width - boxW) / 2;
+    // セーフゾーン：下部UI（下約24%）に被らない中央〜やや下
+    const boxY = Math.round(height * 0.68 - boxH / 2);
+
+    // 角丸半透明黒背景
+    const r = 14;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+    ctx.beginPath();
+    ctx.moveTo(boxX + r, boxY);
+    ctx.lineTo(boxX + boxW - r, boxY);
+    ctx.quadraticCurveTo(boxX + boxW, boxY, boxX + boxW, boxY + r);
+    ctx.lineTo(boxX + boxW, boxY + boxH - r);
+    ctx.quadraticCurveTo(boxX + boxW, boxY + boxH, boxX + boxW - r, boxY + boxH);
+    ctx.lineTo(boxX + r, boxY + boxH);
+    ctx.quadraticCurveTo(boxX, boxY + boxH, boxX, boxY + boxH - r);
+    ctx.lineTo(boxX, boxY + r);
+    ctx.quadraticCurveTo(boxX, boxY, boxX + r, boxY);
+    ctx.closePath();
+    ctx.fill();
+
+    // 白文字＋濃い黒ドロップシャドウ
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = isHook ? '#fef08a' : '#ffffff';
+
+    const startY = boxY + padY + lineHeight / 2;
+    displayLines.forEach((line, idx) => {
+      ctx.fillText(line, width / 2, startY + idx * lineHeight);
+    });
+    ctx.restore();
+  };
+
   return await new Promise((resolve, reject) => {
     let intervalId = null;
     let audioStartCtxTime = null;
     let perfStartTime = null;
+    let ambientController = null;
     let stopped = false;
     const statusElLive = document.getElementById('facelessStatusMessage');
 
-    const finishRecording = () => {
-      if (stopped) return;
-      stopped = true;
+    const cleanupMedia = () => {
       if (intervalId) {
         clearInterval(intervalId);
         intervalId = null;
       }
+      if (ambientController) {
+        ambientController.stop();
+        ambientController = null;
+      }
+      bgClips.forEach(c => {
+        if (c.type === 'video' && c.el) {
+          try { c.el.pause(); } catch {}
+        }
+      });
+    };
+
+    const finishRecording = () => {
+      if (stopped) return;
+      stopped = true;
+      cleanupMedia();
       if (recorder.state !== 'inactive') {
         recorder.stop();
       }
     };
 
     recorder.onstop = () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-      }
+      cleanupMedia();
       audioCtx.close().catch(() => {});
       const blobType = videoExt === 'mp4' ? 'video/mp4' : mimeType;
       const blob = new Blob(chunks, { type: blobType });
-      resolve({ url: URL.createObjectURL(blob), ext: videoExt, mimeType: blobType });
+      resolve({
+        url: URL.createObjectURL(blob),
+        ext: videoExt,
+        mimeType: blobType,
+        subtitleTimeline: subtitleTimeline.map(s => ({ text: s.text, start: s.start, end: s.end }))
+      });
     };
     recorder.onerror = (err) => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-      }
+      cleanupMedia();
       audioCtx.close().catch(() => {});
       reject(err);
     };
 
-    const drawKenBurns = (img, localProgress, zoomIn, alpha = 1) => {
+    // クリップ（<video> または <img>）を描画：英語POVモード時はスマホ手持ちの微細な歩行リズム＆揺れを付与
+    const drawClipSource = (clip, localProgress, elapsed, zoomIn, alpha = 1) => {
       const clamped = Math.max(0, Math.min(1, localProgress));
-      const scale = zoomIn ? (1.0 + clamped * 0.08) : (1.08 - clamped * 0.08);
+      let scale;
+      let offsetX = 0;
+      let offsetY = 0;
+
+      if (isPov) {
+        // スマホ手持ちリアリティ仕上げ：数%拡大＋数pxの破綻ゼロ微細揺れ
+        const preset = clip.motionPreset || 'auto';
+        if (preset === 'walk_forward' || preset === 'auto') {
+          scale = 1.05 + clamped * 0.04;
+          offsetX = Math.sin(elapsed * 2.1) * 4.5 + Math.cos(elapsed * 0.9) * 2.5;
+          offsetY = Math.abs(Math.sin(elapsed * 3.4)) * 5.0 - 2.5;
+        } else if (preset === 'boat_pov') {
+          scale = 1.05 + clamped * 0.025;
+          offsetX = Math.sin(elapsed * 1.1) * 6.5;
+          offsetY = Math.cos(elapsed * 1.4) * 5.5;
+        } else if (preset === 'car_window') {
+          scale = 1.07;
+          offsetX = (clamped - 0.5) * -28 + Math.sin(elapsed * 6.0) * 1.2;
+          offsetY = Math.sin(elapsed * 9.5) * 1.5;
+        } else {
+          // look_around_subtle
+          scale = 1.06;
+          offsetX = (clamped - 0.5) * 24 + Math.sin(elapsed * 1.3) * 2.5;
+          offsetY = Math.sin(elapsed * 1.6) * 2.5;
+        }
+      } else {
+        scale = zoomIn ? (1.0 + clamped * 0.08) : (1.08 - clamped * 0.08);
+      }
+
       const dw = width * scale;
       const dh = height * scale;
-      const dx = (width - dw) / 2;
-      const dy = (height - dh) / 2;
+      const dx = (width - dw) / 2 + offsetX;
+      const dy = (height - dh) / 2 + offsetY;
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.drawImage(clip.el, dx, dy, dw, dh);
       ctx.restore();
     };
 
@@ -1130,30 +1569,27 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
       const progress = Math.min(1, elapsed / durationSec);
 
       ctx.clearRect(0, 0, width, height);
-      if (bgImgs.length >= 2) {
-        // 複数枚（2〜5枚）を均等尺＋滑らかなクロスフェードで切り替え
-        const segDur = durationSec / bgImgs.length;
-        const fadeDur = Math.min(0.85, segDur * 0.25);
-        const curIdx = Math.min(bgImgs.length - 1, Math.floor(elapsed / segDur));
+      if (bgClips.length >= 2) {
+        const segDur = durationSec / bgClips.length;
+        const fadeDur = Math.min(isPov ? 0.5 : 0.85, segDur * 0.25);
+        const curIdx = Math.min(bgClips.length - 1, Math.floor(elapsed / segDur));
         const segElapsed = Math.max(0, elapsed - curIdx * segDur);
         const curProgress = Math.min(1, segElapsed / segDur);
 
-        drawKenBurns(bgImgs[curIdx], curProgress, curIdx % 2 === 0, 1);
+        drawClipSource(bgClips[curIdx], curProgress, elapsed, curIdx % 2 === 0, 1);
 
-        if (curIdx < bgImgs.length - 1 && segElapsed > segDur - fadeDur) {
+        if (curIdx < bgClips.length - 1 && segElapsed > segDur - fadeDur) {
           const nextAlpha = Math.max(0, Math.min(1, (segElapsed - (segDur - fadeDur)) / fadeDur));
-          drawKenBurns(bgImgs[curIdx + 1], 0, (curIdx + 1) % 2 === 0, nextAlpha);
+          drawClipSource(bgClips[curIdx + 1], 0, elapsed, (curIdx + 1) % 2 === 0, nextAlpha);
         }
 
-        ctx.fillStyle = 'rgba(4, 12, 20, 0.35)';
+        ctx.fillStyle = isPov ? 'rgba(0, 0, 0, 0.14)' : 'rgba(4, 12, 20, 0.35)';
         ctx.fillRect(0, 0, width, height);
-      } else if (bgImgs.length === 1) {
-        // 1枚の場合はゆっくりズームするKen Burns効果
-        drawKenBurns(bgImgs[0], progress, true, 1);
-        ctx.fillStyle = 'rgba(4, 12, 20, 0.35)';
+      } else if (bgClips.length === 1) {
+        drawClipSource(bgClips[0], progress, elapsed, true, 1);
+        ctx.fillStyle = isPov ? 'rgba(0, 0, 0, 0.14)' : 'rgba(4, 12, 20, 0.35)';
         ctx.fillRect(0, 0, width, height);
       } else {
-        // 深森グラデーション背景
         const grad = ctx.createLinearGradient(0, 0, 0, height);
         grad.addColorStop(0, '#0a1f1c');
         grad.addColorStop(0.5, '#0b1524');
@@ -1162,58 +1598,63 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
         ctx.fillRect(0, 0, width, height);
       }
 
-      // ゴールドフレームと署名
-      ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(28, 28, width - 56, height - 56);
+      // 国内日本語モードのみ：ゴールドフレームと日本語署名を描画（英語POVモードはリアルスマホ映像のため非表示）
+      if (!isPov) {
+        ctx.strokeStyle = 'rgba(212, 175, 55, 0.55)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(28, 28, width - 56, height - 56);
 
-      ctx.fillStyle = '#fce79a';
-      ctx.font = `600 22px ${minchoFontFamily}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText('遠藤正俊｜人生と自然の哲学', width / 2, 92);
+        ctx.fillStyle = '#fce79a';
+        ctx.font = `600 22px ${minchoFontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('遠藤正俊｜人生と自然の哲学', width / 2, 92);
+      }
 
-      // 全編テロップ（冒頭0.0秒から最後まで音声に合わせて自動切り替え・縦書き明朝体）
+      // 全編テロップ同期表示
       const activeIdx = subtitleTimeline.findIndex(s => elapsed >= s.start && elapsed < s.end);
       const safeIdx = activeIdx >= 0
         ? activeIdx
         : (subtitleTimeline.length > 0 ? (elapsed < subtitleTimeline[0].start ? 0 : subtitleTimeline.length - 1) : -1);
       const activeSub = safeIdx >= 0 ? subtitleTimeline[safeIdx] : null;
 
-      if (activeSub && activeSub.cols.length > 0) {
+      if (activeSub) {
         const fadeEdge = 0.14;
-        // 最初のテロップは0.0秒（サムネイル含む）から即100%表示、最後も消さずに余韻を残す
         const isFirst = safeIdx === 0;
         const isLast = safeIdx === subtitleTimeline.length - 1;
         const fadeIn = isFirst ? 1 : Math.min(1, Math.max(0.15, (elapsed - activeSub.start) / fadeEdge));
         const fadeOut = isLast ? 1 : Math.min(1, Math.max(0.15, (activeSub.end - elapsed) / fadeEdge));
         const subAlpha = Math.min(fadeIn, fadeOut);
 
-        const fontSize = activeSub.isHook ? 42 : 38;
-        const charStep = activeSub.isHook ? 50 : 46;
-        const colStep = activeSub.isHook ? 66 : 60;
-        const maxLen = Math.max(...activeSub.cols.map(c => [...c].length));
-        const totalCols = activeSub.cols.length;
-        const boxW = totalCols * colStep + 56;
-        const boxH = maxLen * charStep + 56;
-        const boxX = (width - boxW) / 2;
-        const boxY = Math.max(150, (height - boxH) / 2);
+        if (isPov) {
+          drawEnglishSafeZoneSubtitle(activeSub.text, activeSub.isHook, subAlpha);
+        } else if (activeSub.cols.length > 0) {
+          const fontSize = activeSub.isHook ? 42 : 38;
+          const charStep = activeSub.isHook ? 50 : 46;
+          const colStep = activeSub.isHook ? 66 : 60;
+          const maxLen = Math.max(...activeSub.cols.map(c => [...c].length));
+          const totalCols = activeSub.cols.length;
+          const boxW = totalCols * colStep + 56;
+          const boxH = maxLen * charStep + 56;
+          const boxX = (width - boxW) / 2;
+          const boxY = Math.max(150, (height - boxH) / 2);
 
-        ctx.save();
-        ctx.globalAlpha = subAlpha;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-        ctx.fillRect(boxX, boxY, boxW, boxH);
+          ctx.save();
+          ctx.globalAlpha = subAlpha;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+          ctx.fillRect(boxX, boxY, boxW, boxH);
 
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-        ctx.shadowBlur = 8;
-        ctx.fillStyle = activeSub.isHook ? '#fff8e1' : '#fffef8';
-        const rightMostX = width / 2 + ((totalCols - 1) * colStep) / 2;
-        const startY = boxY + 28 + charStep / 2;
-        activeSub.cols.forEach((colText, colIdx) => {
-          const colX = rightMostX - colIdx * colStep;
-          drawVerticalTextColumn(colText, colX, startY, charStep, fontSize);
-        });
-        ctx.restore();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = activeSub.isHook ? '#fff8e1' : '#fffef8';
+          const rightMostX = width / 2 + ((totalCols - 1) * colStep) / 2;
+          const startY = boxY + 28 + charStep / 2;
+          activeSub.cols.forEach((colText, colIdx) => {
+            const colX = rightMostX - colIdx * colStep;
+            drawVerticalTextColumn(colText, colX, startY, charStep, fontSize);
+          });
+          ctx.restore();
+        }
       }
     };
 
@@ -1222,7 +1663,6 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
       if (stopped) return;
       const ctxElapsed = audioStartCtxTime !== null ? (audioCtx.currentTime - audioStartCtxTime) : 0;
       const perfElapsed = perfStartTime !== null ? ((performance.now() - perfStartTime) / 1000) : 0;
-      // AudioContextクロックを優先しつつ、未起動・遅延時はperformance.nowに安全フォールバック
       const elapsed = Math.max(0, ctxElapsed > 0.01 ? ctxElapsed : perfElapsed);
 
       renderAtTime(elapsed);
@@ -1244,6 +1684,14 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
       setTimeout(finishRecording, 450);
     };
 
+    // AI動画クリップがある場合は再生開始
+    bgClips.forEach(c => {
+      if (c.type === 'video' && c.el) {
+        c.el.currentTime = 0;
+        c.el.play().catch(() => {});
+      }
+    });
+
     // 録画開始前に0.0秒フレーム（最初のテロップ入り）を描画してキーフレームに焼き込む
     renderAtTime(0);
 
@@ -1251,6 +1699,14 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
     perfStartTime = performance.now();
     audioStartCtxTime = audioCtx.currentTime + 0.03;
     source.start(audioStartCtxTime);
+
+    // 英語POVモードの環境音ミックスを開始
+    if (isPov && ambientSound && ambientSound !== 'none') {
+      startAmbientAudioTrack(audioCtx, dest, ambientSound, ambientVolume, audioStartCtxTime, durationSec)
+        .then(ctrl => { ambientController = ctrl; })
+        .catch(() => {});
+    }
+
     drawFrame();
 
     // requestAnimationFrameは別タブ移動時に停止するため、setInterval(33ms≒30fps)で確実に最後まで描画継続
@@ -1261,12 +1717,18 @@ async function renderFacelessShortVideo(audioSource, bgImagesBase64List, hookStr
   });
 }
 
-// 顔出しなしショート動画制作の実行関数（spokenTextOverride指定時はそのひらがなで再生成）
+// 顔出しなしショート動画制作の実行関数（国内日本語 / インバウンド英語POV両対応）
+let lastInboundSrtSource = null;
+
 async function runFacelessVideoGeneration(spokenTextOverride = null) {
+  const isPov = isInboundPovMode();
+  const language = isPov ? 'en' : 'ja';
   const script = ownerComment.value.trim();
   const hook = hookText ? hookText.value.trim() : '';
   if (!script) {
-    alert('まず「ステップ2: 動画台本本文」を入力するか、「🤖 台本を完全AI出力」を行ってください。');
+    alert(isPov
+      ? 'まず「ステップ2」に英語台本を入力するか、AI生成してください。'
+      : 'まず「ステップ2: 動画台本本文」を入力するか、「🤖 台本を完全AI出力」を行ってください。');
     return;
   }
 
@@ -1282,29 +1744,38 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
   const resultTitle = document.getElementById('avatarVideoResultTitle');
   const videoEl = document.getElementById('avatarVideoPreview');
   const downloadLink = document.getElementById('avatarVideoDownloadLink');
+  const srtPanel = document.getElementById('multilangSrtPanel');
+  const srtButtonsEl = document.getElementById('multilangSrtButtons');
+  const srtStatusEl = document.getElementById('multilangSrtStatus');
 
   if (generateFacelessVideoBtn) {
     generateFacelessVideoBtn.disabled = true;
-    generateFacelessVideoBtn.textContent = spokenTextOverride
-      ? '⏳ 修正ひらがなでクローン音声を再生成中...'
-      : '⏳ 漢字の読み方を裏側調査＆ひらがな音声生成中...';
+    generateFacelessVideoBtn.textContent = isPov
+      ? '⏳ 英語クローン音声を生成中...'
+      : (spokenTextOverride ? '⏳ 修正ひらがなでクローン音声を再生成中...' : '⏳ 漢字の読み方を裏側調査＆ひらがな音声生成中...');
   }
   if (regenBtn) regenBtn.disabled = true;
   if (statusEl) {
-    statusEl.textContent = spokenTextOverride
-      ? '🎙️ 修正したひらがな読みで遠藤正俊クローン音声を再生成しています...'
-      : '📖 難読漢字・地名の読み方を裏側で徹底調査してひらがな化し、Cartesia API で音声生成しています...';
+    statusEl.textContent = isPov
+      ? '🌏 Cartesia（遠藤氏クローン声・英語モード）で英語ナレーション＆Whisper同期を生成しています...'
+      : (spokenTextOverride
+        ? '🎙️ 修正したひらがな読みで遠藤正俊クローン音声を再生成しています...'
+        : '📖 難読漢字・地名の読み方を裏側で徹底調査してひらがな化し、Cartesia API で音声生成しています...');
   }
 
   try {
-    const subtitleEntries = buildSubtitleEntries(hook, script);
+    const subtitleEntries = buildSubtitleEntries(hook, script, language);
     const subtitleSegments = subtitleEntries.map(e => e.text);
     const cleanScriptForVoice = stripHashtagsForVideo(script);
-    const fullVoiceText = hook ? `${stripHashtagsForVideo(hook)}。${cleanScriptForVoice}` : cleanScriptForVoice;
+    const fullVoiceText = hook
+      ? (isPov ? `${stripHashtagsForVideo(hook)} ${cleanScriptForVoice}` : `${stripHashtagsForVideo(hook)}。${cleanScriptForVoice}`)
+      : cleanScriptForVoice;
+
     const reqBody = {
       text: fullVoiceText,
+      language,
       subtitleSegments,
-      voiceName: 'endo_faceless'
+      voiceName: isPov ? 'endo_inbound_en' : 'endo_faceless'
     };
     if (spokenTextOverride && spokenTextOverride.trim()) {
       reqBody.spokenTextOverride = spokenTextOverride.trim();
@@ -1325,11 +1796,15 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     if (audioDownload) audioDownload.href = playableAudioSrc;
     if (hiraganaInput && data.spokenText) hiraganaInput.value = data.spokenText;
     if (readingBadge) {
-      const kanjiNote = data.remainingKanjiCount === 0 ? '漢字残存0文字' : `残存漢字${data.remainingKanjiCount}文字`;
-      readingBadge.textContent = `調査完了 (${data.readingResolvedBy || 'auto'} / ${kanjiNote})`;
+      if (isPov) {
+        readingBadge.textContent = '英語ダイレクト発話（Cartesia EN）';
+      } else {
+        const kanjiNote = data.remainingKanjiCount === 0 ? '漢字残存0文字' : `残存漢字${data.remainingKanjiCount}文字`;
+        readingBadge.textContent = `調査完了 (${data.readingResolvedBy || 'auto'} / ${kanjiNote})`;
+      }
     }
     if (checkedListEl) {
-      if (Array.isArray(data.checkedReadings) && data.checkedReadings.length > 0) {
+      if (!isPov && Array.isArray(data.checkedReadings) && data.checkedReadings.length > 0) {
         checkedListEl.innerHTML = data.checkedReadings
           .slice(0, 20)
           .map(r => `<span style="font-size: 10px; background: rgba(30, 41, 59, 0.9); border: 1px solid #334155; color: #cbd5e1; padding: 2px 6px; border-radius: 4px;">${r.word} → <strong style="color:#6ee7b7;">${r.reading}</strong></span>`)
@@ -1340,26 +1815,46 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     }
     if (audioBox) audioBox.style.display = 'block';
 
-    const bgImagesList = facelessBgItems.length > 0
-      ? facelessBgItems.map(item => item.optimizedBase64)
-      : (currentOptimizedAvatarBase64 ? [currentOptimizedAvatarBase64] : []);
+    // 背景アイテムの準備（英語POVモード＋AI動画化ONの場合は fal.ai で動画生成）
+    let bgItemsForRender = facelessBgItems.length > 0
+      ? facelessBgItems.map(item => ({ ...item }))
+      : (currentOptimizedAvatarBase64 ? [{ optimizedBase64: currentOptimizedAvatarBase64, motionPreset: 'auto', memo: '', povVideoUrl: null }] : []);
+
+    const enablePovAi = isPov && Boolean(document.getElementById('enablePovAiVideo')?.checked);
+    const povFalModel = document.getElementById('povFalModel')?.value || 'seedance-1.5-pro';
+    const ambientSound = document.getElementById('povAmbientSound')?.value || 'wind';
+    const ambientVolume = Number(document.getElementById('povAmbientVolume')?.value || 0.15);
+
+    if (enablePovAi && bgItemsForRender.length > 0) {
+      if (generateFacelessVideoBtn) {
+        generateFacelessVideoBtn.textContent = `🎥 fal.ai (${povFalModel}) でAI動画化中...`;
+      }
+      bgItemsForRender = await generatePovVideoClipsForItems(bgItemsForRender, povFalModel, statusEl);
+    }
 
     if (generateFacelessVideoBtn) {
-      generateFacelessVideoBtn.textContent = '🎬 顔出しなしショート動画を合成中...';
+      generateFacelessVideoBtn.textContent = isPov ? '🎬 英語POVショート動画を合成中...' : '🎬 顔出しなしショート動画を合成中...';
     }
     if (statusEl) {
-      statusEl.textContent = bgImagesList.length >= 2
-        ? `🌲 ${bgImagesList.length}枚の背景画像をクロスフェード切り替えしながらクローン音声と合成しています（音声尺に合わせて数十秒かかります）...`
-        : '🌲 風景背景・字幕・クローン音声を合成しています（音声尺に合わせて数十秒かかります）...';
+      statusEl.textContent = isPov
+        ? `🌏 ${bgItemsForRender.length}クリップを手持ちPOV揺れ＋環境音(${ambientSound})＋英語テロップで合成しています...`
+        : (bgItemsForRender.length >= 2
+          ? `🌲 ${bgItemsForRender.length}枚の背景画像をクロスフェード切り替えしながらクローン音声と合成しています（音声尺に合わせて数十秒かかります）...`
+          : '🌲 風景背景・字幕・クローン音声を合成しています（音声尺に合わせて数十秒かかります）...');
     }
 
     const rendered = await renderFacelessShortVideo(
       { audioDataUrl: data.audioDataUrl, audioUrl: data.audioUrl },
-      bgImagesList,
+      bgItemsForRender,
       hook,
       script,
       Array.isArray(data.segmentReadings) ? data.segmentReadings : [],
-      Array.isArray(data.subtitleTimings) ? data.subtitleTimings : null
+      Array.isArray(data.subtitleTimings) ? data.subtitleTimings : null,
+      {
+        mode: isPov ? 'en_inbound_pov' : 'ja_domestic',
+        ambientSound,
+        ambientVolume
+      }
     );
 
     const videoBlobUrl = typeof rendered === 'string' ? rendered : rendered.url;
@@ -1368,27 +1863,103 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     window.lastGeneratedAvatarVideoUrl = videoBlobUrl;
     if (resultTitle) {
       const alignLabel = data.timingAlignedBy && data.timingAlignedBy.startsWith('whisper') ? '（音声実測同期済み）' : '';
-      resultTitle.textContent = `✅ 顔出しなしショート動画（${videoExt.toUpperCase()}）が完成しました！${alignLabel}`;
+      resultTitle.textContent = isPov
+        ? `✅ インバウンド英語POVショート動画（${videoExt.toUpperCase()}）が完成しました！${alignLabel}`
+        : `✅ 顔出しなしショート動画（${videoExt.toUpperCase()}）が完成しました！${alignLabel}`;
     }
     if (videoEl) videoEl.src = videoBlobUrl;
     if (downloadLink) {
       downloadLink.href = videoBlobUrl;
-      downloadLink.download = `endo_faceless_short_${Date.now()}.${videoExt}`;
+      downloadLink.download = `${isPov ? 'endo_inbound_pov' : 'endo_faceless_short'}_${Date.now()}.${videoExt}`;
       downloadLink.textContent = `📥 完成動画（${videoExt.toUpperCase()}）をダウンロード`;
     }
+
+    // 多言語 .srt 出力用ソースを保存（英語POVモードで自動表示）
+    if (rendered && Array.isArray(rendered.subtitleTimeline) && rendered.subtitleTimeline.length > 0) {
+      lastInboundSrtSource = {
+        lines: rendered.subtitleTimeline.map(s => s.text),
+        timings: rendered.subtitleTimeline.map(s => ({ start: s.start, end: s.end }))
+      };
+      if (srtPanel) srtPanel.style.display = isPov ? 'block' : 'none';
+      if (srtButtonsEl) srtButtonsEl.innerHTML = '';
+      if (srtStatusEl) srtStatusEl.textContent = isPov ? '上のボタンを押すと5言語の .srt 字幕ファイルを生成できます。' : '';
+    }
+
     if (resultDiv) resultDiv.style.display = 'block';
     if (statusEl) statusEl.textContent = `✅ 制作完了（${videoExt.toUpperCase()}形式）！プレビュー・ダウンロード、または動画接続スタジオへセットできます。`;
   } catch (err) {
     console.error('顔出しなし動画生成エラー:', err);
     if (statusEl) statusEl.textContent = '❌ エラー: ' + err.message;
-    alert('顔出しなし動画生成エラー: ' + err.message);
+    alert('動画生成エラー: ' + err.message);
   } finally {
     if (generateFacelessVideoBtn) {
       generateFacelessVideoBtn.disabled = false;
-      generateFacelessVideoBtn.textContent = '🎙️ 顔出しなしショート動画を制作する（クローン音声＋背景）';
+      generateFacelessVideoBtn.textContent = isInboundPovMode()
+        ? '🌏 英語POVショート動画を制作する（9:16・英語音声＆テロップ）'
+        : '🎙️ 顔出しなしショート動画を制作する（クローン音声＋背景）';
     }
     if (regenBtn) regenBtn.disabled = false;
   }
+}
+
+// 🌐 多言語 .srt 字幕の一括生成＆ダウンロードボタン
+const generateMultilangSrtBtn = document.getElementById('generateMultilangSrtBtn');
+if (generateMultilangSrtBtn) {
+  generateMultilangSrtBtn.addEventListener('click', async () => {
+    if (!lastInboundSrtSource || !lastInboundSrtSource.lines.length) {
+      alert('まず英語POVショート動画を生成してください。');
+      return;
+    }
+    const srtStatusEl = document.getElementById('multilangSrtStatus');
+    const srtButtonsEl = document.getElementById('multilangSrtButtons');
+    generateMultilangSrtBtn.disabled = true;
+    generateMultilangSrtBtn.textContent = '⏳ 5言語の .srt を翻訳生成中...';
+    if (srtStatusEl) srtStatusEl.textContent = '英語・繁体字・韓国語・タイ語・簡体字の字幕を生成しています...';
+
+    try {
+      const res = await fetch('/.netlify/functions/generate-multilang-srt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(lastInboundSrtSource)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.srtFiles) {
+        throw new Error(data.error || '多言語SRTの生成に失敗しました');
+      }
+
+      const langMeta = [
+        { code: 'en', label: '🇺🇸 English (.srt)' },
+        { code: 'zh-TW', label: '🇹🇼 繁体字 (.srt)' },
+        { code: 'ko', label: '🇰🇷 韓国語 (.srt)' },
+        { code: 'th', label: '🇹🇭 タイ語 (.srt)' },
+        { code: 'zh-CN', label: '🇨🇳 簡体字 (.srt)' }
+      ];
+
+      if (srtButtonsEl) {
+        srtButtonsEl.innerHTML = '';
+        langMeta.forEach(({ code, label }) => {
+          const content = data.srtFiles[code];
+          if (!content) return;
+          const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `endo_pov_${code}.srt`;
+          a.textContent = `📥 ${label}`;
+          a.style.cssText = 'display:inline-block; background:rgba(15,23,42,0.9); border:1px solid #38bdf8; color:#bae6fd; font-size:11px; padding:5px 10px; border-radius:6px; text-decoration:none; font-weight:600;';
+          srtButtonsEl.appendChild(a);
+        });
+      }
+      if (srtStatusEl) srtStatusEl.textContent = '✅ 5言語の .srt 字幕が完成しました！各ボタンからダウンロードしてYouTube Studio等へ登録できます。';
+    } catch (err) {
+      console.error('多言語SRTエラー:', err);
+      if (srtStatusEl) srtStatusEl.textContent = '❌ エラー: ' + err.message;
+      alert('多言語SRT生成エラー: ' + err.message);
+    } finally {
+      generateMultilangSrtBtn.disabled = false;
+      generateMultilangSrtBtn.textContent = '✨ 5言語 .srt を一括生成（EN / 繁 / 韓 / タイ / 簡）';
+    }
+  });
 }
 
 // 顔出しなしショート動画制作ボタン

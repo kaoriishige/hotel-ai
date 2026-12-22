@@ -21,6 +21,26 @@
     </header>
 
     <main style="max-width: 1200px; margin: 20px auto; padding: 0 16px;">
+      <!-- 🌏 モード切替バー（国内日本語モード / インバウンド英語POVモード） -->
+      <section class="card" style="margin-bottom: 18px; padding: 14px 18px; background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(12, 30, 48, 0.95) 100%); border: 1px solid rgba(56, 189, 248, 0.45);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+          <div>
+            <div style="font-size: 13px; font-weight: bold; color: #7dd3fc;">🎬 配信・制作モード切替</div>
+            <div id="appModeSubtitle" style="font-size: 11px; color: #94a3b8; margin-top: 2px;">既存の日本語モードを保ったまま、海外・訪日客向けの「9:16 一人称POV英語ショート動画」へ切り替えできます。</div>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <label style="display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.5); color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer;">
+              <input type="radio" name="appMode" value="ja_domestic" checked style="accent-color: #10b981;" />
+              <span>🇯🇵 国内日本語モード</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.55); color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer;">
+              <input type="radio" name="appMode" value="en_inbound_pov" style="accent-color: #38bdf8;" />
+              <span>🌏 インバウンド英語POVモード</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
       <div class="steps-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px;">
         
         <!-- STEP 1: 🔍 テーマ・地名の深層調査 ＆ AI台本自動生成 -->
@@ -33,6 +53,21 @@
             <p style="font-size: 13px; color: #94a3b8; margin: 0 0 6px; line-height: 1.5;">
               奥日本シルバールートの地名・巡礼地・人生哲学テーマを入力してください。AIが歴史・自然環境・文化・SNS検索トレンドを深層リサーチし、検索で上位表示される具体的な固有名詞と遠藤正俊の深い人生哲学を掛け合わせた心に刺さる台本を自動構築します。
             </p>
+
+            <!-- 🌏 インバウンド英語POVモード専用：ターゲット区分選択 -->
+            <div id="inboundTargetPanel" style="display: none; background: rgba(14, 116, 144, 0.2); border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 10px; padding: 10px 12px;">
+              <div style="font-size: 12px; font-weight: bold; color: #7dd3fc; margin-bottom: 6px;">🎯 インバウンド・ターゲット区分:</div>
+              <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px;">
+                <label style="display: flex; align-items: center; gap: 6px; color: #f8fafc; cursor: pointer;">
+                  <input type="radio" name="inboundTarget" value="pre_trip_summer" checked style="accent-color: #38bdf8;" />
+                  <span>✈️ 海外向け（タビマエ：夏の予約動機・期間/料金/予約導線）</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; color: #e2e8f0; cursor: pointer;">
+                  <input type="radio" name="inboundTarget" value="in_trip_winter" style="accent-color: #38bdf8;" />
+                  <span>❄️ 訪日客向け（タビナカ：冬の回廊など今すぐ行ける案内）</span>
+                </label>
+              </div>
+            </div>
 
             <!-- 台本テーマの自由入力欄（常時表示） -->
             <div>
@@ -246,7 +281,7 @@
                 💡 2〜3枚まとめて選択することも、1枚ずつ追加することもできます。音声の長さに合わせて滑らかにクロスフェード切り替えしながら動画を生成します。
               </div>
 
-              <!-- 🖼️ 顔出しなし動画用 複数画像リスト（2〜3枚スライドショー管理） -->
+              <!-- 🖼️ 顔出しなし動画用 複数画像リスト（スライドショー / POVクリップ管理） -->
               <div id="facelessImagesContainer" style="display: none; margin-top: 10px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
                   <span id="facelessImagesCount" style="font-size: 12px; font-weight: bold; color: #34d399;">🖼️ 選択中の背景画像: 0枚（最大5枚）</span>
@@ -256,6 +291,45 @@
                   </div>
                 </div>
                 <div id="facelessImagesList" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+              </div>
+
+              <!-- 🎥 インバウンド英語POV専用：AI動画化（fal.ai）＆環境音ミックス設定 -->
+              <div id="inboundPovSettingsPanel" style="display: none; margin-top: 12px; background: rgba(12, 30, 48, 0.85); border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 10px; padding: 12px; flex-direction: column; gap: 10px;">
+                <div style="font-size: 12px; font-weight: bold; color: #7dd3fc;">🎥 一人称POV AI動画化（fal.ai）＆ 環境音設定</div>
+
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #f8fafc; cursor: pointer; background: rgba(15, 23, 42, 0.7); padding: 8px 10px; border-radius: 8px; border: 1px solid #334155;">
+                  <input type="checkbox" id="enablePovAiVideo" style="accent-color: #38bdf8;" />
+                  <span><strong>AI動画化 ON</strong>（各静止画を fal.ai で 3〜5秒の9:16 POV動画へ変換／OFF時は静止画＋手持ち揺れでコスト0）</span>
+                </label>
+
+                <div style="display: grid; grid-template-columns: 1fr; gap: 8px;">
+                  <div>
+                    <label for="povFalModel" style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 3px; font-weight: bold;">fal.ai 動画生成モデル（すべて9:16・無音生成）:</label>
+                    <select id="povFalModel" style="width: 100%; padding: 7px 8px; border-radius: 6px; background: #0f172a; color: white; border: 1px solid #334155; font-size: 12px;">
+                      <option value="seedance-1.5-pro" selected>Seedance 1.5 Pro（標準・720p・無音 / 約$0.13≒20円/5秒）</option>
+                      <option value="wan-2.6-flash">Wan 2.6 Flash（切替・720p・無音 / 約$0.125≒19円/5秒）</option>
+                      <option value="minimax-h3-max-turbo">MiniMax H3 Max Turbo（切替・768p / 約$0.20≒31円/5秒）</option>
+                      <option value="kling-2.5-turbo">Kling 2.5 Turbo Standard（切替・9:16 / 約$0.21≒33円/5秒）</option>
+                    </select>
+                  </div>
+
+                  <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 160px;">
+                      <label for="povAmbientSound" style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 3px; font-weight: bold;">🍃 環境音ミックス（AI音声の自然さUP）:</label>
+                      <select id="povAmbientSound" style="width: 100%; padding: 7px 8px; border-radius: 6px; background: #0f172a; color: white; border: 1px solid #334155; font-size: 12px;">
+                        <option value="wind" selected>🌬️ 山の風・自然の空気（推奨）</option>
+                        <option value="snow">❄️ 雪と静寂の環境音</option>
+                        <option value="boat">🚤 船・穏やかな水面</option>
+                        <option value="river">🏞️ 渓流・川のせせらぎ</option>
+                        <option value="none">🔇 環境音なし</option>
+                      </select>
+                    </div>
+                    <div style="width: 120px;">
+                      <label for="povAmbientVolume" style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 3px;">環境音の音量:</label>
+                      <input type="range" id="povAmbientVolume" min="0.05" max="0.4" step="0.01" value="0.15" style="width: 100%;" />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -353,6 +427,18 @@
                 <button type="button" id="useAvatarAsVideo1Btn" class="primary-btn" style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); padding: 8px 16px; font-size: 13px; font-weight: bold; border-radius: 8px;">
                   ➔ 動画接続スタジオの「動画①」にセット
                 </button>
+              </div>
+
+              <!-- 🌐 多言語 .srt 字幕ダウンロード領域（YouTube Studio等向け） -->
+              <div id="multilangSrtPanel" style="display: none; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(16, 185, 129, 0.3); text-align: left;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                  <span style="font-size: 12px; font-weight: bold; color: #7dd3fc;">🌐 多言語字幕 (.srt) 出力（YouTube Studio / Reels向け）</span>
+                  <button type="button" id="generateMultilangSrtBtn" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #bae6fd; font-size: 11px; font-weight: bold; padding: 5px 10px; border-radius: 6px; cursor: pointer;">
+                    ✨ 5言語 .srt を一括生成（EN / 繁 / 韓 / タイ / 簡）
+                  </button>
+                </div>
+                <div id="multilangSrtStatus" style="font-size: 11px; color: #94a3b8; margin-bottom: 6px;"></div>
+                <div id="multilangSrtButtons" style="display: flex; gap: 6px; flex-wrap: wrap;"></div>
               </div>
             </div>
           </div>
@@ -574,6 +660,6 @@
     <audio id="narrationAudio" style="display: none;"></audio>
     <audio id="bgmAudio" style="display: none;"></audio>
 
-    <script type="module" src="index.js?v=20261126_v7"></script>
+    <script type="module" src="index.js?v=20261222_pov1"></script>
   </body>
 </html>

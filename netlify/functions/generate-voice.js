@@ -8,6 +8,7 @@ const { z } = require('zod');
 
 const schema = z.object({
   text: z.string().min(1, 'Text is required'),
+  language: z.enum(['ja', 'en']).optional().default('ja'),
   subtitleSegments: z.array(z.string()).optional(),
   spokenTextOverride: z.string().optional(),
   submissionId: z.string().optional(),
@@ -20,16 +21,24 @@ exports.handler = async (event) => {
 
   try {
     const payload = schema.parse(parseBody(event));
-    const filename = `voice_${payload.submissionId || Date.now()}_${payload.voiceName}.wav`;
+    const language = payload.language === 'en' ? 'en' : 'ja';
+    const filename = `voice_${payload.submissionId || Date.now()}_${payload.voiceName}_${language}.wav`;
 
-    // 裏側で漢字・難読地名・固有名詞の読み方を徹底調査し、日本人らしい句読点入りひらがなテキストへ変換
+    // 英語モード時は reading-resolver.js（日本語ひらがな変換）を完全スキップし、そのまま英語で発話
     let spokenText;
     let segmentReadings = [];
     let resolvedBy;
     let checkedReadings = [];
     let remainingKanjiCount = 0;
 
-    if (payload.spokenTextOverride && payload.spokenTextOverride.trim()) {
+    if (language === 'en') {
+      spokenText = String(payload.spokenTextOverride || payload.text)
+        .replace(/[#＃][^\s#＃,.\n]+/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      segmentReadings = Array.isArray(payload.subtitleSegments) ? payload.subtitleSegments : [];
+      resolvedBy = 'english_direct';
+    } else if (payload.spokenTextOverride && payload.spokenTextOverride.trim()) {
       spokenText = payload.spokenTextOverride.trim();
       resolvedBy = 'manual_hiragana';
     } else {
@@ -40,7 +49,7 @@ exports.handler = async (event) => {
       checkedReadings = resolved.checkedReadings || [];
       remainingKanjiCount = resolved.remainingKanjiCount || 0;
     }
-    console.log(`[generate-voice] reading resolved by ${resolvedBy} (remainingKanji=${remainingKanjiCount}, segs=${segmentReadings.length}): "${spokenText.substring(0, 50)}..."`);
+    console.log(`[generate-voice] lang=${language} resolvedBy=${resolvedBy} (remainingKanji=${remainingKanjiCount}, segs=${segmentReadings.length}): "${spokenText.substring(0, 50)}..."`);
 
     // Cartesia の設定が存在する場合は Cartesia API で遠藤正俊クローン音声を生成し、
     // そうでない場合は従来どおり Gemini API で生成する
@@ -48,7 +57,7 @@ exports.handler = async (event) => {
     let audioDataUrl = null;
     let audioBuffer = null;
     if (process.env.CARTESIA_API_KEY && process.env.CARTESIA_VOICE_ID) {
-      const result = await generateVoiceFromCartesia(spokenText, filename, { returnDetails: true });
+      const result = await generateVoiceFromCartesia(spokenText, filename, { returnDetails: true, language });
       audioUrl = result.audioUrl;
       audioDataUrl = result.audioDataUrl;
       audioBuffer = result.audioBuffer || null;
@@ -60,7 +69,7 @@ exports.handler = async (event) => {
     let subtitleTimings = null;
     let timingAlignedBy = 'fallback';
     if (audioBuffer && Array.isArray(payload.subtitleSegments) && payload.subtitleSegments.length > 0) {
-      const aligned = await alignSubtitlesWithWhisper(audioBuffer, payload.subtitleSegments, segmentReadings);
+      const aligned = await alignSubtitlesWithWhisper(audioBuffer, payload.subtitleSegments, segmentReadings, language);
       if (aligned && Array.isArray(aligned.timings) && aligned.timings.length === payload.subtitleSegments.length) {
         subtitleTimings = aligned.timings;
         timingAlignedBy = aligned.alignedBy;

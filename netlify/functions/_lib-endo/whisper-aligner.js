@@ -12,7 +12,7 @@ function normalizeForAlign(str) {
 /**
  * WAV Buffer を OpenAI Whisper API に送信し、発話セグメント／文字の実測タイムスタンプを取得
  */
-async function transcribeWithTimestamps(audioBuffer, promptHint = '') {
+async function transcribeWithTimestamps(audioBuffer, promptHint = '', language = 'ja') {
   const apiKey = process.env.OPENAI_API_KEY || process.env.OPEN_AI_API;
   if (!apiKey || !audioBuffer || audioBuffer.length === 0) return null;
 
@@ -24,7 +24,7 @@ async function transcribeWithTimestamps(audioBuffer, promptHint = '') {
     const blob = new Blob([audioBuffer], { type: 'audio/wav' });
     formData.append('file', blob, 'voice.wav');
     formData.append('model', 'whisper-1');
-    formData.append('language', 'ja');
+    formData.append('language', language === 'en' ? 'en' : 'ja');
     formData.append('response_format', 'verbose_json');
     formData.append('timestamp_granularities[]', 'segment');
     formData.append('timestamp_granularities[]', 'word');
@@ -59,13 +59,15 @@ async function transcribeWithTimestamps(audioBuffer, promptHint = '') {
  * Whisper の実測セグメント／ワード時刻から、指定された各テロップセグメントの [start, end] を算出する
  * @param {Buffer} audioBuffer
  * @param {string[]} subtitleSegments 画面に表示する元テロップ配列
- * @param {string[]} segmentReadings 各テロップのひらがな読み配列
+ * @param {string[]} segmentReadings 各テロップのひらがな読み配列（英語時は元テキスト）
+ * @param {string} [language='ja']
  */
-async function alignSubtitlesWithWhisper(audioBuffer, subtitleSegments, segmentReadings) {
+async function alignSubtitlesWithWhisper(audioBuffer, subtitleSegments, segmentReadings, language = 'ja') {
   if (!Array.isArray(subtitleSegments) || subtitleSegments.length === 0) return null;
 
-  const hint = subtitleSegments.join('');
-  const whisper = await transcribeWithTimestamps(audioBuffer, hint);
+  const isEn = language === 'en';
+  const hint = subtitleSegments.join(isEn ? ' ' : '');
+  const whisper = await transcribeWithTimestamps(audioBuffer, hint, language);
   if (!whisper) return null;
 
   // word タイムスタンプがあれば最優先、なければ segment タイムスタンプを使用

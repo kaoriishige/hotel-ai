@@ -4,7 +4,7 @@ const { getBucket } = require('./firebase-admin');
  * Cartesia APIを使用してテキストからクローン音声を生成し、Firebase Storageに保存してURLを返します。
  * @param {string} text 読み上げるテキスト
  * @param {string} filename 保存するファイル名 (例: 'voice_123_cartesia.wav')
- * @param {{ returnDetails?: boolean }} [options]
+ * @param {{ returnDetails?: boolean, language?: string }} [options]
  */
 async function generateVoiceFromCartesia(text, filename, options = {}) {
   const apiKey = process.env.CARTESIA_API_KEY;
@@ -16,7 +16,8 @@ async function generateVoiceFromCartesia(text, filename, options = {}) {
     throw new Error('CARTESIA_VOICE_ID is not configured in .env');
   }
 
-  console.log(`Generating Cartesia voice for text: "${text.substring(0, 30)}..." using Voice ID: ${voiceId}`);
+  const language = options.language === 'en' ? 'en' : 'ja';
+  console.log(`Generating Cartesia voice (${language}) for text: "${text.substring(0, 30)}..." using Voice ID: ${voiceId}`);
 
   // Cartesia API 音声合成リクエスト
   const response = await fetch('https://api.cartesia.ai/tts/bytes', {
@@ -38,7 +39,7 @@ async function generateVoiceFromCartesia(text, filename, options = {}) {
         encoding: 'pcm_s16le', // 標準的な16ビットPCM。再生エラーを防ぐため s16le にしておきます
         sample_rate: 22050 // 音声用途に十分な音質を保ちつつBase64返却時の容量を最適化
       },
-      language: 'ja'
+      language
     })
   });
 
