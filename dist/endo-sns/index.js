@@ -1341,33 +1341,63 @@ function startFootstepSfxTrack(audioCtx, dest, footstepType, volume, startTimeSe
   };
 }
 
-// fal.ai Image-to-Video で各静止画を3〜5秒の9:16 POV動画へ非同期変換する
+// fal.ai Image-to-Video で各静止画を4秒の9:16 POV動画へ非同期変換する（生成済みクリップは再利用して無駄課金防止）
 async function generatePovVideoClipsForItems(items, falModel, statusEl) {
   const results = [];
+  const errors = [];
+
+  // 送信用に720x1280軽量JPEGへ縮小（Netlify Functionのペイロード上限回避＆高速化）
+  const shrinkForApi = (dataUrl) => new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 720;
+      c.height = 1280;
+      c.getContext('2d').drawImage(img, 0, 0, 720, 1280);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
+    // すでに生成済みのPOV動画があれば再利用（音声・テロップ修正時の無駄課金を完全防止）
+    if (item.povVideoUrl) {
+      if (statusEl) {
+        statusEl.textContent = `♻️ ${i + 1}/${items.length}枚目は生成済みAI動画を再利用します...`;
+      }
+      results.push({ ...item });
+      continue;
+    }
+
     if (statusEl) {
       statusEl.textContent = `🎥 fal.ai (${falModel}) で AI動画化中 (${i + 1}/${items.length}枚目) - ジョブ投入中...`;
     }
     try {
+      const compactImage = await shrinkForApi(item.optimizedBase64);
       const startRes = await fetch('/.netlify/functions/generate-pov-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          imageBase64: item.optimizedBase64,
-          motionPreset: item.motionPreset || 'auto',
-          memo: item.memo || '',
+          imageBase64: compactImage,
+          motionPreset: item.motionPreset || 'walk_forward',
+          memo: item.memo || item.message || '',
           model: falModel,
           duration: 4
         })
       });
-      const startData = await startRes.json();
+      const startRaw = await startRes.text();
+      let startData = {};
+      try { startData = JSON.parse(startRaw); } catch {
+        throw new Error(`generate-pov-video 応答エラー (HTTP ${startRes.status})`);
+      }
       if (!startRes.ok || !startData.statusUrl || !startData.responseUrl) {
-        throw new Error(startData.error || 'AI動画化ジョブ開始失敗');
+        throw new Error(startData.error || `AI動画化ジョブ開始失敗 (HTTP ${startRes.status})`);
       }
 
       let videoUrl = null;
-      for (let attempt = 1; attempt <= 60; attempt++) {
+      for (let attempt = 1; attempt <= 75; attempt++) {
         await new Promise(r => setTimeout(r, 3000));
         if (statusEl) {
           statusEl.textContent = `🎥 fal.ai (${falModel}) で AI動画化中 (${i + 1}/${items.length}枚目 / ${attempt * 3}秒経過)...`;
@@ -1381,7 +1411,7 @@ async function generatePovVideoClipsForItems(items, falModel, statusEl) {
             responseUrl: startData.responseUrl
           })
         });
-        const checkData = await checkRes.json();
+        const checkData = await checkRes.json().catch(() => ({}));
         if (checkData.status === 'COMPLETED' && checkData.videoUrl) {
           videoUrl = checkData.videoUrl;
           break;
@@ -1391,12 +1421,26 @@ async function generatePovVideoClipsForItems(items, falModel, statusEl) {
         }
       }
 
+      if (!videoUrl) {
+        throw new Error('AI動画生成がタイムアウトしました');
+      }
+
       item.povVideoUrl = videoUrl;
+      // 元のfacelessBgItemsにも保存して次回再利用できるようにする
+      const origItem = facelessBgItems.find(x => x.id === item.id);
+      if (origItem) origItem.povVideoUrl = videoUrl;
       results.push({ ...item, povVideoUrl: videoUrl });
     } catch (err) {
-      console.warn(`[POV AI動画化] ${i + 1}枚目は静止画フォールバック:`, err.message);
+      console.error(`[POV AI動画化エラー] ${i + 1}枚目:`, err);
+      errors.push(`${i + 1}枚目: ${err.message}`);
       results.push({ ...item, povVideoUrl: null });
     }
+  }
+
+  // 全枚失敗した場合は無言で静止画にせずエラーを明確に通知する
+  const successCount = results.filter(r => r.povVideoUrl).length;
+  if (successCount === 0 && errors.length > 0) {
+    throw new Error(`AI動画化がすべて失敗しました（静止画になるのを防ぐため停止）:\n${errors[0]}`);
   }
   return results;
 }
@@ -1511,7 +1555,11 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
       : { imageSrc: entry.optimizedBase64 || entry.imageSrc || null, videoUrl: entry.povVideoUrl || entry.videoUrl || null, motionPreset: entry.motionPreset || 'auto' }
     ));
 
-  // 各クリップを <video>（AI動画化ON時）または <img> としてプリロード
+  // 各クリップを <video>（AI動画化ON時・DOMに隠し配置してデコード停止を防止）または <img> としてプリロード
+  const hiddenVideoHost = document.createElement('div');
+  hiddenVideoHost.style.cssText = 'position:fixed;left:-9999px;top:0;width:4px;height:4px;opacity:0.001;pointer-events:none;overflow:hidden;';
+  document.body.appendChild(hiddenVideoHost);
+
   const bgClips = [];
   for (const inp of normalizedInputs) {
     let videoElClip = null;
@@ -1523,8 +1571,10 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
         v.playsInline = true;
         v.loop = true;
         v.preload = 'auto';
-        const timer = setTimeout(() => resolve(null), 15000);
-        v.oncanplay = () => { clearTimeout(timer); resolve(v); };
+        v.style.cssText = 'width:4px;height:4px;';
+        hiddenVideoHost.appendChild(v);
+        const timer = setTimeout(() => resolve(null), 20000);
+        v.onloadeddata = () => { clearTimeout(timer); resolve(v); };
         v.onerror = () => { clearTimeout(timer); resolve(null); };
         v.src = inp.videoUrl;
         v.load();
@@ -1878,6 +1928,9 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
           try { c.el.pause(); } catch {}
         }
       });
+      if (hiddenVideoHost && hiddenVideoHost.parentNode) {
+        hiddenVideoHost.parentNode.removeChild(hiddenVideoHost);
+      }
     };
 
     const finishRecording = () => {
@@ -1949,6 +2002,19 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
       ctx.restore();
     };
 
+    let lastActiveClipIdx = -1;
+    const ensureClipPlayingFromStart = (clipIdx) => {
+      if (clipIdx === lastActiveClipIdx) return;
+      lastActiveClipIdx = clipIdx;
+      const clip = bgClips[clipIdx];
+      if (clip && clip.type === 'video' && clip.el) {
+        try {
+          clip.el.currentTime = 0;
+          clip.el.play().catch(() => {});
+        } catch {}
+      }
+    };
+
     const renderAtTime = (elapsed) => {
       const progress = Math.min(1, elapsed / durationSec);
 
@@ -1962,8 +2028,9 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
 
       ctx.clearRect(0, 0, width, height);
       if (bgClips.length >= 2 && activeSub && typeof activeSub.clipIndex === 'number') {
-        // シーン1対1同期モード：現在のテロップに紐づく画像を必ず表示し、次の画像へ切り替わる直前でクロスフェード
+        // シーン1対1同期モード：現在のテロップに紐づく動画/画像を必ず表示し、次のシーンへ切り替わる直前でクロスフェード
         const curClipIdx = Math.max(0, Math.min(bgClips.length - 1, activeSub.clipIndex));
+        ensureClipPlayingFromStart(curClipIdx);
         const subDur = Math.max(0.3, activeSub.end - activeSub.start);
         const subElapsed = Math.max(0, elapsed - activeSub.start);
         const curProgress = Math.min(1, subElapsed / subDur);

@@ -19,6 +19,7 @@ const FAL_MODELS = {
       aspect_ratio: '9:16',
       resolution: '720p',
       duration: String(duration || 4),
+      camera_fixed: false,
       generate_audio: false
     })
   },
