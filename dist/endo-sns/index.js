@@ -1717,72 +1717,126 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     });
   };
 
-  // 英語POV用：セーフゾーン（画面中央〜やや下）に太めサンセリフ白文字＋黒影・半透明黒背景を描画
-  const drawEnglishSafeZoneSubtitle = (text, isHook, alpha = 1) => {
-    const clean = String(text || '').trim();
-    if (!clean) return;
-    const fontSize = isHook ? 40 : 34;
-    const lineHeight = Math.round(fontSize * 1.32);
-    const maxTextWidth = width - 136; // TikTok/Reels/Shorts右端UI回避のセーフゾーン幅
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.font = `800 ${fontSize}px "Inter", "Helvetica Neue", "Segoe UI", Arial, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    // 単語単位で折り返し（最大3行）
-    const words = clean.split(/\s+/);
+  // 英語POV用：TikTok/Reels/Shorts 業界標準（極太サンセリフ・大文字・太い黒フチ取り・左右セーフゾーン絶対収容）
+  const wrapEnglishLinesStrictly = (text, maxWidthPx) => {
+    const clean = String(text || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return [];
+    const words = clean.split(' ');
     const lines = [];
     let current = '';
-    for (const w of words) {
-      const test = current ? `${current} ${w}` : w;
-      if (ctx.measureText(test).width <= maxTextWidth || !current) {
-        current = test;
+
+    for (const word of words) {
+      // 単語自体がmaxWidthPxを超える場合（長いURLや日本語混入等）は文字単位で安全分割
+      if (ctx.measureText(word).width > maxWidthPx) {
+        if (current) {
+          lines.push(current);
+          current = '';
+        }
+        let piece = '';
+        for (const ch of [...word]) {
+          if (ctx.measureText(piece + ch).width > maxWidthPx && piece) {
+            lines.push(piece);
+            piece = ch;
+          } else {
+            piece += ch;
+          }
+        }
+        if (piece) current = piece;
+        continue;
+      }
+
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidthPx || !current) {
+        current = candidate;
       } else {
         lines.push(current);
-        current = w;
+        current = word;
       }
     }
     if (current) lines.push(current);
+    return lines;
+  };
+
+  // 長い英語シーンは再生時間内で「1画面 4〜5語（1〜2行）」の短いチャンクへ自動切り替えし、大きく見やすく表示
+  const pickActiveEnglishChunk = (fullText, subStart, subEnd, elapsed) => {
+    const clean = String(fullText || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return '';
+    const words = clean.split(' ');
+    if (words.length <= 6) return clean;
+
+    const maxWordsPerBurst = 5;
+    const bursts = [];
+    for (let i = 0; i < words.length; i += maxWordsPerBurst) {
+      bursts.push(words.slice(i, i + maxWordsPerBurst).join(' '));
+    }
+    // 最後のバーストが1語だけなら直前に統合して自然にする
+    if (bursts.length >= 2 && bursts[bursts.length - 1].split(' ').length === 1) {
+      const last = bursts.pop();
+      bursts[bursts.length - 1] += ' ' + last;
+    }
+
+    const dur = Math.max(0.2, subEnd - subStart);
+    const ratio = Math.max(0, Math.min(0.999, (elapsed - subStart) / dur));
+    const bIdx = Math.min(bursts.length - 1, Math.floor(ratio * bursts.length));
+    return bursts[bIdx];
+  };
+
+  const drawEnglishSafeZoneSubtitle = (text, isHook, alpha = 1, subStart = 0, subEnd = 1, elapsed = 0) => {
+    const activeText = isHook ? String(text || '').trim() : pickActiveEnglishChunk(text, subStart, subEnd, elapsed);
+    if (!activeText) return;
+
+    // 720x1280 キャンバスにおける TikTok/Reels/Shorts 共通セーフゾーン
+    // 左余白 80px・右余白 120px（いいね/コメント等の縦アイコン完全回避）→ 最大幅 500px
+    const safeLeft = 80;
+    const safeRight = 120;
+    const maxSafeWidth = width - safeLeft - safeRight; // 520px
+    const centerX = safeLeft + maxSafeWidth / 2;       // 340px（右UIを避けた視覚中央）
+    const safeCenterY = Math.round(height * 0.62);     // 下部UI(約300px)を完全回避
+
+    const fontStack = '"Montserrat", "Arial Black", "Helvetica Neue", "Segoe UI", Arial, sans-serif';
+    let fontSize = isHook ? 56 : 48;
+    let lines = [];
+
+    // 絶対に maxSafeWidth 内に2〜3行で収まるまで自動サイズ調整（はみ出し0%保証）
+    while (fontSize >= 32) {
+      ctx.font = `900 ${fontSize}px ${fontStack}`;
+      lines = wrapEnglishLinesStrictly(activeText, maxSafeWidth);
+      const maxLineW = lines.length > 0 ? Math.max(...lines.map(l => ctx.measureText(l).width)) : 0;
+      if (lines.length <= 3 && maxLineW <= maxSafeWidth) break;
+      fontSize -= 3;
+    }
+
     const displayLines = lines.slice(0, 3);
+    const lineHeight = Math.round(fontSize * 1.24);
+    const totalH = displayLines.length * lineHeight;
+    const startY = safeCenterY - totalH / 2 + lineHeight / 2;
 
-    const maxMeasuredW = Math.max(...displayLines.map(l => ctx.measureText(l).width));
-    const padX = 26;
-    const padY = 18;
-    const boxW = Math.min(width - 80, maxMeasuredW + padX * 2);
-    const boxH = displayLines.length * lineHeight + padY * 2;
-    const boxX = (width - boxW) / 2;
-    // セーフゾーン：下部UI（下約24%）に被らない中央〜やや下
-    const boxY = Math.round(height * 0.68 - boxH / 2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.font = `900 ${fontSize}px ${fontStack}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
 
-    // 角丸半透明黒背景
-    const r = 14;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
-    ctx.beginPath();
-    ctx.moveTo(boxX + r, boxY);
-    ctx.lineTo(boxX + boxW - r, boxY);
-    ctx.quadraticCurveTo(boxX + boxW, boxY, boxX + boxW, boxY + r);
-    ctx.lineTo(boxX + boxW, boxY + boxH - r);
-    ctx.quadraticCurveTo(boxX + boxW, boxY + boxH, boxX + boxW - r, boxY + boxH);
-    ctx.lineTo(boxX + r, boxY + boxH);
-    ctx.quadraticCurveTo(boxX, boxY + boxH, boxX, boxY + boxH - r);
-    ctx.lineTo(boxX, boxY + r);
-    ctx.quadraticCurveTo(boxX, boxY, boxX + r, boxY);
-    ctx.closePath();
-    ctx.fill();
-
-    // 白文字＋濃い黒ドロップシャドウ
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 3;
-    ctx.fillStyle = isHook ? '#fef08a' : '#ffffff';
-
-    const startY = boxY + padY + lineHeight / 2;
     displayLines.forEach((line, idx) => {
-      ctx.fillText(line, width / 2, startY + idx * lineHeight);
+      const y = startY + idx * lineHeight;
+      // 1. 濃いドロップシャドウ＋極太黒アウトライン（雪でも森でも一目で読める海外ショート王道スタイル）
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 5;
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(8, Math.round(fontSize * 0.24));
+      ctx.strokeText(line, centerX, y, maxSafeWidth);
+      ctx.restore();
+
+      // 2. 鮮やかな塗りつぶし（フックは黄色 #FFE600、本文は純白 #FFFFFF）
+      ctx.fillStyle = isHook ? '#FFE600' : '#FFFFFF';
+      ctx.fillText(line, centerX, y, maxSafeWidth);
     });
+
     ctx.restore();
   };
 
@@ -1968,7 +2022,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
         const subAlpha = Math.min(fadeIn, fadeOut);
 
         if (isPov) {
-          drawEnglishSafeZoneSubtitle(activeSub.text, activeSub.isHook, subAlpha);
+          drawEnglishSafeZoneSubtitle(activeSub.text, activeSub.isHook, subAlpha, activeSub.start, activeSub.end, elapsed);
         } else if (activeSub.cols.length > 0) {
           const fontSize = activeSub.isHook ? 42 : 38;
           const charStep = activeSub.isHook ? 50 : 46;
