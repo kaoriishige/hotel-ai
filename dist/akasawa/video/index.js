@@ -68,7 +68,7 @@ if (simpleTag) {
 let currentOptimizedAvatarBase64 = null;
 let currentRawAvatarFile = null;
 let facelessBgItems = []; // [{ id, file, name, optimizedBase64, motionPreset, memo, povVideoUrl }]
-const MAX_FACELESS_IMAGES_JA = 5;
+const MAX_FACELESS_IMAGES_JA = 12;
 const MAX_FACELESS_IMAGES_POV = 12;
 
 function getAppMode() {
@@ -117,7 +117,7 @@ function updateAppModeUI() {
     if (hookEl) hookEl.placeholder = 'Example: Only 137 days a year.';
     if (scriptEl) scriptEl.placeholder = 'Enter 15-30s English POV script (45-75 words) or click AI generate above.';
   } else {
-    if (mediaFilesLabel) mediaFilesLabel.textContent = '📸 背景用の風景・自然写真をアップロード（2〜3枚推奨・最大5枚・横長も自動9:16対応）:';
+    if (mediaFilesLabel) mediaFilesLabel.textContent = '📸 背景用の風景・自然写真をアップロード（複数枚推奨・最大12枚・横長も自動9:16対応）:';
     if (mediaFilesHint) mediaFilesHint.textContent = '💡 2〜3枚まとめて選択することも、1枚ずつ追加することもできます。音声の長さに合わせて滑らかにクロスフェード切り替えしながら動画を生成します。';
     if (step4Title) step4Title.textContent = '🎙️ 顔出しなしショート動画制作（クローン音声＋背景）';
     if (genBtn) genBtn.textContent = '🎙️ 顔出しなしショート動画を制作する（クローン音声＋背景）';
@@ -886,7 +886,7 @@ function updateVideoStyleUI() {
     if (facelessPanel) facelessPanel.style.display = 'flex';
     if (avatarPanel) avatarPanel.style.display = 'none';
     if (step4Title) step4Title.textContent = '🎙️ 顔出しなしショート動画制作（クローン音声＋背景）';
-    if (mediaFilesLabel) mediaFilesLabel.textContent = '📸 背景用の風景・自然写真をアップロード（2〜3枚推奨・最大5枚・横長も自動9:16対応）:';
+    if (mediaFilesLabel) mediaFilesLabel.textContent = '📸 背景用の風景・自然写真をアップロード（複数枚推奨・最大12枚・横長も自動9:16対応）:';
     if (mediaFilesHint) mediaFilesHint.textContent = '💡 2〜3枚まとめて選択することも、1枚ずつ追加することもできます。音声の長さに合わせて滑らかにクロスフェード切り替えしながら動画を生成します。';
     if (mediaFilesInput) mediaFilesInput.multiple = true;
     renderFacelessImagesList();

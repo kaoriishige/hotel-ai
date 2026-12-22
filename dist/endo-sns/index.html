@@ -275,7 +275,7 @@
             </div>
 
             <div>
-              <label id="mediaFilesLabel" for="mediaFiles" style="font-weight: bold; font-size: 13px;">📸 背景用の風景・自然写真をアップロード（2〜3枚推奨・最大5枚・横長も自動9:16対応）:</label>
+              <label id="mediaFilesLabel" for="mediaFiles" style="font-weight: bold; font-size: 13px;">📸 背景用の風景・自然写真をアップロード（複数枚推奨・最大12枚・横長も自動9:16対応）:</label>
               <input id="mediaFiles" type="file" accept="image/*" multiple />
               <div id="mediaFilesHint" style="font-size: 11px; color: #6ee7b7; margin-top: 3px; font-weight: 500;">
                 💡 2〜3枚まとめて選択することも、1枚ずつ追加することもできます。音声の長さに合わせて滑らかにクロスフェード切り替えしながら動画を生成します。
@@ -284,7 +284,7 @@
               <!-- 🖼️ 顔出しなし動画用 複数画像リスト（スライドショー / POVクリップ管理） -->
               <div id="facelessImagesContainer" style="display: none; margin-top: 10px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
-                  <span id="facelessImagesCount" style="font-size: 12px; font-weight: bold; color: #34d399;">🖼️ 選択中の背景画像: 0枚（最大5枚）</span>
+                  <span id="facelessImagesCount" style="font-size: 12px; font-weight: bold; color: #34d399;">🖼️ 選択中の背景画像: 0枚（最大12枚）</span>
                   <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                     <button type="button" id="distributeScriptToImagesBtn" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #bae6fd; font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer;">✂️ ステップ2の台本を各画像に自動振り分け</button>
                     <button type="button" id="addMoreFacelessImagesBtn" style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #6ee7b7; font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer;">＋ 画像を追加</button>
@@ -664,6 +664,6 @@
     <audio id="narrationAudio" style="display: none;"></audio>
     <audio id="bgmAudio" style="display: none;"></audio>
 
-    <script type="module" src="index.js?v=20261222_pov3"></script>
+    <script type="module" src="index.js?v=20261222_pov4"></script>
   </body>
 </html>
