@@ -416,12 +416,23 @@ function renderFacelessImagesList() {
       : `🖼️ 選択中の背景画像: ${facelessBgItems.length}枚（最大${maxImgs}枚・順番通りに切り替え）`;
   }
 
-  listEl.innerHTML = facelessBgItems.map((item, idx) => `
-    <div style="width: ${isPov ? '138px' : '78px'}; background: #0f172a; border: 1px solid ${isPov ? 'rgba(56, 189, 248, 0.45)' : 'rgba(16, 185, 129, 0.4)'}; border-radius: 8px; padding: 5px; display: flex; flex-direction: column; align-items: center; gap: 4px;">
-      <div style="position: relative; width: ${isPov ? '92px' : '68px'}; height: ${isPov ? '140px' : '112px'}; border-radius: 5px; overflow: hidden; background: #000;">
+  listEl.innerHTML = facelessBgItems.map((item, idx) => {
+    const isFirstHook = idx === 0;
+    const badgeBg = isFirstHook
+      ? 'rgba(245, 158, 11, 0.95)'
+      : (isPov ? 'rgba(56, 189, 248, 0.92)' : 'rgba(16, 185, 129, 0.9)');
+    const badgeLabel = isFirstHook ? '🎣 1枚目(フック)' : `${idx + 1}枚目`;
+    const msgPlaceholder = isFirstHook
+      ? (isPov ? '🎣 Hook line (e.g. Only 137 days a year.)' : '🎣 冒頭3秒フック（空欄時はステップ2のフックを使用）')
+      : (isPov ? `💬 Line for clip ${idx + 1} (optional)` : `💬 ${idx + 1}枚目のメッセージ（セリフ＆テロップ）`);
+
+    return `
+    <div style="width: 152px; background: #0f172a; border: 1px solid ${isFirstHook ? 'rgba(245, 158, 11, 0.7)' : (isPov ? 'rgba(56, 189, 248, 0.45)' : 'rgba(16, 185, 129, 0.4)')}; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 5px;">
+      <div style="position: relative; width: 92px; height: 140px; border-radius: 5px; overflow: hidden; background: #000;">
         <img src="${item.optimizedBase64}" alt="${idx + 1}枚目" style="width: 100%; height: 100%; object-fit: cover;" />
-        <span style="position: absolute; top: 3px; left: 3px; background: ${isPov ? 'rgba(56, 189, 248, 0.92)' : 'rgba(16, 185, 129, 0.9)'}; color: #052e16; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px;">${idx + 1}枚目</span>
+        <span style="position: absolute; top: 3px; left: 3px; background: ${badgeBg}; color: #052e16; font-size: 9px; font-weight: bold; padding: 1px 5px; border-radius: 4px;">${badgeLabel}</span>
       </div>
+      <textarea data-field="message" data-idx="${idx}" rows="2" placeholder="${msgPlaceholder}" style="width: 100%; font-size: 11px; padding: 4px 5px; border-radius: 4px; background: #0b1120; color: #f8fafc; border: 1px solid ${isFirstHook ? 'rgba(245, 158, 11, 0.55)' : '#334155'}; box-sizing: border-box; resize: vertical; line-height: 1.35;">${String(item.message || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
       ${isPov ? `
         <select data-field="motionPreset" data-idx="${idx}" style="width: 100%; font-size: 10px; padding: 3px 4px; border-radius: 4px; background: #1e293b; color: #f8fafc; border: 1px solid #334155;">
           <option value="auto" ${(item.motionPreset || 'auto') === 'auto' ? 'selected' : ''}>✨ 自動判定</option>
@@ -430,7 +441,7 @@ function renderFacelessImagesList() {
           <option value="car_window" ${item.motionPreset === 'car_window' ? 'selected' : ''}>🚃 car_window</option>
           <option value="look_around_subtle" ${item.motionPreset === 'look_around_subtle' ? 'selected' : ''}>👀 look_around</option>
         </select>
-        <input type="text" data-field="memo" data-idx="${idx}" value="${String(item.memo || '').replace(/"/g, '&quot;')}" placeholder="任意メモ (例: 雪道)" style="width: 100%; font-size: 10px; padding: 3px 5px; border-radius: 4px; background: #0b1120; color: #e2e8f0; border: 1px solid #334155; box-sizing: border-box;" />
+        <input type="text" data-field="memo" data-idx="${idx}" value="${String(item.memo || '').replace(/"/g, '&quot;')}" placeholder="動きメモ (任意)" style="width: 100%; font-size: 10px; padding: 3px 5px; border-radius: 4px; background: #0b1120; color: #e2e8f0; border: 1px solid #334155; box-sizing: border-box;" />
       ` : ''}
       <div style="display: flex; gap: 3px; width: 100%; justify-content: center;">
         <button type="button" data-action="left" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} style="background: #1e293b; border: 1px solid #334155; color: ${idx === 0 ? '#475569' : '#e2e8f0'}; font-size: 10px; padding: 1px 5px; border-radius: 4px; cursor: ${idx === 0 ? 'default' : 'pointer'};">◀</button>
@@ -438,8 +449,15 @@ function renderFacelessImagesList() {
         <button type="button" data-action="remove" data-idx="${idx}" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; font-size: 10px; padding: 1px 5px; border-radius: 4px; cursor: pointer;">✕</button>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 
+  listEl.querySelectorAll('textarea[data-field="message"]').forEach(ta => {
+    ta.addEventListener('input', () => {
+      const idx = Number(ta.getAttribute('data-idx'));
+      if (facelessBgItems[idx]) facelessBgItems[idx].message = ta.value;
+    });
+  });
   listEl.querySelectorAll('select[data-field="motionPreset"]').forEach(sel => {
     sel.addEventListener('change', () => {
       const idx = Number(sel.getAttribute('data-idx'));
@@ -502,6 +520,7 @@ async function addFacelessImages(fileList) {
         file,
         name: file.name,
         optimizedBase64,
+        message: '',
         motionPreset: 'auto',
         memo: '',
         povVideoUrl: null
@@ -937,18 +956,53 @@ function splitEnglishSubtitleChunks(text, maxWords = 8) {
   return chunks;
 }
 
-function buildSubtitleEntries(hookTextVal, scriptTextVal, language = 'ja') {
-  const entries = [];
+function buildSubtitleEntries(hookTextVal, scriptTextVal, language = 'ja', bgItems = []) {
   const cleanHook = stripHashtagsForVideo(hookTextVal);
+  const items = Array.isArray(bgItems) ? bgItems : [];
+  const hasPerImageMessages = items.some(it => it && stripHashtagsForVideo(it.message).length > 0);
+
+  // パターン1：各画像カードにメッセージが入っている場合は「画像とメッセージを完全1対1セット」で構築
+  if (hasPerImageMessages) {
+    const entries = [];
+    items.forEach((it, idx) => {
+      let msg = stripHashtagsForVideo(it?.message);
+      // 1枚目が空欄ならステップ2の「冒頭3秒フック」を自動的に1枚目の画像とセットにする
+      if (idx === 0 && !msg && cleanHook) {
+        msg = cleanHook;
+      }
+      if (msg) {
+        entries.push({
+          text: msg,
+          isHook: idx === 0,
+          clipIndex: idx
+        });
+      }
+    });
+    if (entries.length > 0) return entries;
+  }
+
+  // パターン2：従来の「冒頭3秒フック＋ステップ2台本本文」モード
+  // フックがある場合は必ず1枚目の画像(clipIndex: 0)とセットにし、本文は2枚目以降へ均等割り当て
+  const entries = [];
   if (cleanHook) {
-    entries.push({ text: cleanHook, isHook: true });
+    entries.push({ text: cleanHook, isHook: true, clipIndex: 0 });
   }
   const scriptChunks = language === 'en'
     ? splitEnglishSubtitleChunks(scriptTextVal, 8)
     : splitIntoSubtitleChunks(scriptTextVal, 26);
-  for (const chunk of scriptChunks) {
-    entries.push({ text: chunk, isHook: false });
-  }
+
+  const clipCount = items.length;
+  scriptChunks.forEach((chunk, sIdx) => {
+    let assignedClip = null;
+    if (clipCount >= 2 && cleanHook) {
+      // 1枚目(0)はフック専用、2枚目(1)〜最後を本文チャンクへ配分
+      const bodyClipCount = clipCount - 1;
+      assignedClip = 1 + Math.min(bodyClipCount - 1, Math.floor((sIdx / Math.max(1, scriptChunks.length)) * bodyClipCount));
+    } else if (clipCount >= 1) {
+      assignedClip = Math.min(clipCount - 1, Math.floor((sIdx / Math.max(1, scriptChunks.length)) * clipCount));
+    }
+    entries.push({ text: chunk, isHook: false, clipIndex: assignedClip });
+  });
   return entries;
 }
 
@@ -1314,7 +1368,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
   };
 
   const buildSubtitleTimeline = (hookTextVal, scriptTextVal, segReadings, whisperTimings, audioBuffer, totalDurationSec) => {
-    const entries = buildSubtitleEntries(hookTextVal, scriptTextVal, language);
+    const entries = buildSubtitleEntries(hookTextVal, scriptTextVal, language, bgItemsOrBase64List);
     if (entries.length === 0) return [];
 
     // 1. サーバー側 Whisper API による実測タイムスタンプがある場合は最優先で使用
@@ -1322,6 +1376,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
       return entries.map((e, i) => ({
         text: e.text,
         isHook: e.isHook,
+        clipIndex: typeof e.clipIndex === 'number' ? e.clipIndex : null,
         cols: isPov ? [] : toDisplayCols(e.text, e.isHook ? 11 : 12),
         start: i === 0 ? 0 : Math.max(0, Number(whisperTimings[i].start) || 0),
         end: i === entries.length - 1 ? totalDurationSec : Math.max(0.3, Number(whisperTimings[i].end) || totalDurationSec)
@@ -1367,6 +1422,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     return entries.map((e, i) => ({
       text: e.text,
       isHook: e.isHook,
+      clipIndex: typeof e.clipIndex === 'number' ? e.clipIndex : null,
       cols: isPov ? [] : toDisplayCols(e.text, e.isHook ? 11 : 12),
       start: boundaries[i],
       end: boundaries[i + 1]
@@ -1568,8 +1624,36 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     const renderAtTime = (elapsed) => {
       const progress = Math.min(1, elapsed / durationSec);
 
+      // 現在アクティブなテロップを先に特定し、画像とテロップを完全1対1同期させる
+      const activeIdx = subtitleTimeline.findIndex(s => elapsed >= s.start && elapsed < s.end);
+      const safeIdx = activeIdx >= 0
+        ? activeIdx
+        : (subtitleTimeline.length > 0 ? (elapsed < subtitleTimeline[0].start ? 0 : subtitleTimeline.length - 1) : -1);
+      const activeSub = safeIdx >= 0 ? subtitleTimeline[safeIdx] : null;
+      const nextSub = (safeIdx >= 0 && safeIdx + 1 < subtitleTimeline.length) ? subtitleTimeline[safeIdx + 1] : null;
+
       ctx.clearRect(0, 0, width, height);
-      if (bgClips.length >= 2) {
+      if (bgClips.length >= 2 && activeSub && typeof activeSub.clipIndex === 'number') {
+        // シーン1対1同期モード：現在のテロップに紐づく画像を必ず表示し、次の画像へ切り替わる直前でクロスフェード
+        const curClipIdx = Math.max(0, Math.min(bgClips.length - 1, activeSub.clipIndex));
+        const subDur = Math.max(0.3, activeSub.end - activeSub.start);
+        const subElapsed = Math.max(0, elapsed - activeSub.start);
+        const curProgress = Math.min(1, subElapsed / subDur);
+
+        drawClipSource(bgClips[curClipIdx], curProgress, elapsed, curClipIdx % 2 === 0, 1);
+
+        const nextClipIdx = nextSub && typeof nextSub.clipIndex === 'number'
+          ? Math.max(0, Math.min(bgClips.length - 1, nextSub.clipIndex))
+          : curClipIdx;
+        const fadeDur = Math.min(isPov ? 0.45 : 0.65, subDur * 0.25);
+        if (nextClipIdx !== curClipIdx && subElapsed > subDur - fadeDur) {
+          const nextAlpha = Math.max(0, Math.min(1, (subElapsed - (subDur - fadeDur)) / fadeDur));
+          drawClipSource(bgClips[nextClipIdx], 0, elapsed, nextClipIdx % 2 === 0, nextAlpha);
+        }
+
+        ctx.fillStyle = isPov ? 'rgba(0, 0, 0, 0.14)' : 'rgba(4, 12, 20, 0.35)';
+        ctx.fillRect(0, 0, width, height);
+      } else if (bgClips.length >= 2) {
         const segDur = durationSec / bgClips.length;
         const fadeDur = Math.min(isPov ? 0.5 : 0.85, segDur * 0.25);
         const curIdx = Math.min(bgClips.length - 1, Math.floor(elapsed / segDur));
@@ -1612,12 +1696,6 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
       }
 
       // 全編テロップ同期表示
-      const activeIdx = subtitleTimeline.findIndex(s => elapsed >= s.start && elapsed < s.end);
-      const safeIdx = activeIdx >= 0
-        ? activeIdx
-        : (subtitleTimeline.length > 0 ? (elapsed < subtitleTimeline[0].start ? 0 : subtitleTimeline.length - 1) : -1);
-      const activeSub = safeIdx >= 0 ? subtitleTimeline[safeIdx] : null;
-
       if (activeSub) {
         const fadeEdge = 0.14;
         const isFirst = safeIdx === 0;
@@ -1725,10 +1803,11 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
   const language = isPov ? 'en' : 'ja';
   const script = ownerComment.value.trim();
   const hook = hookText ? hookText.value.trim() : '';
-  if (!script) {
+  const hasPerImageMessages = facelessBgItems.some(it => it && stripHashtagsForVideo(it.message).length > 0);
+  if (!script && !hasPerImageMessages) {
     alert(isPov
-      ? 'まず「ステップ2」に英語台本を入力するか、AI生成してください。'
-      : 'まず「ステップ2: 動画台本本文」を入力するか、「🤖 台本を完全AI出力」を行ってください。');
+      ? 'まず「ステップ2」に英語台本を入力するか、各画像カードにメッセージを入力してください。'
+      : 'まず「ステップ2: 動画台本本文」または「ステップ3の各画像メッセージ」を入力してください。');
     return;
   }
 
@@ -1764,12 +1843,16 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
   }
 
   try {
-    const subtitleEntries = buildSubtitleEntries(hook, script, language);
+    const subtitleEntries = buildSubtitleEntries(hook, script, language, facelessBgItems);
     const subtitleSegments = subtitleEntries.map(e => e.text);
-    const cleanScriptForVoice = stripHashtagsForVideo(script);
-    const fullVoiceText = hook
-      ? (isPov ? `${stripHashtagsForVideo(hook)} ${cleanScriptForVoice}` : `${stripHashtagsForVideo(hook)}。${cleanScriptForVoice}`)
-      : cleanScriptForVoice;
+    const fullVoiceText = hasPerImageMessages
+      ? subtitleSegments.join(isPov ? ' ' : '。')
+      : (() => {
+        const cleanScriptForVoice = stripHashtagsForVideo(script);
+        return hook
+          ? (isPov ? `${stripHashtagsForVideo(hook)} ${cleanScriptForVoice}` : `${stripHashtagsForVideo(hook)}。${cleanScriptForVoice}`)
+          : cleanScriptForVoice;
+      })();
 
     const reqBody = {
       text: fullVoiceText,
