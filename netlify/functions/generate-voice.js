@@ -11,6 +11,8 @@ const schema = z.object({
   action: z.enum(['sync', 'start', 'poll']).optional().default('sync'),
   text: z.string().optional(),
   language: z.enum(['ja', 'en']).optional().default('ja'),
+  emotion: z.enum(['neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised']).optional().default('neutral'),
+  speed: z.number().min(0.7).max(1.3).optional().default(1.0),
   subtitleSegments: z.array(z.string()).optional(),
   segmentReadings: z.array(z.string()).optional(),
   spokenTextOverride: z.string().optional(),
@@ -110,7 +112,11 @@ exports.handler = async (event) => {
     // 非同期ジョブ開始（action === 'start' & FAL_API_KEYあり）
     // =========================================================
     if (payload.action === 'start' && hasFalKey) {
-      const job = await startFalMinimaxVoiceJob(spokenText, { language });
+      const job = await startFalMinimaxVoiceJob(spokenText, {
+        language,
+        emotion: payload.emotion,
+        speed: payload.speed
+      });
       return ok({
         ok: true,
         status: 'PENDING',
@@ -137,7 +143,12 @@ exports.handler = async (event) => {
     let ttsProvider = 'gemini';
 
     if (process.env.FAL_API_KEY || process.env.FAL_KEY) {
-      const result = await generateVoiceFromFalMinimax(spokenText, filename, { returnDetails: true, language });
+      const result = await generateVoiceFromFalMinimax(spokenText, filename, {
+        returnDetails: true,
+        language,
+        emotion: payload.emotion,
+        speed: payload.speed
+      });
       audioUrl = result.audioUrl;
       audioDataUrl = result.audioDataUrl;
       audioBuffer = result.audioBuffer || null;

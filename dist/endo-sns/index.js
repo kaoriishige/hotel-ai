@@ -1155,6 +1155,91 @@ async function startAmbientAudioTrack(audioCtx, dest, ambientType, volume, start
   };
 }
 
+// Web Audio API で無料の歩行音（雪道・砂利道・木道）を手持ち歩行リズムに合わせて自動ミックス
+function startFootstepSfxTrack(audioCtx, dest, footstepType, volume, startTimeSec, durationSec) {
+  if (!footstepType || footstepType === 'none' || volume <= 0) return null;
+
+  const masterGain = audioCtx.createGain();
+  masterGain.gain.setValueAtTime(Math.max(0.02, Math.min(0.5, Number(volume) || 0.18)), startTimeSec);
+  masterGain.connect(dest);
+
+  const sampleRate = audioCtx.sampleRate;
+  // 0.28秒の単発ノイズバッファを作成（全ステップで再利用）
+  const stepBufLen = Math.ceil(sampleRate * 0.28);
+  const stepNoiseBuf = audioCtx.createBuffer(1, stepBufLen, sampleRate);
+  const data = stepNoiseBuf.getChannelData(0);
+  for (let i = 0; i < stepBufLen; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const activeNodes = [];
+  const baseStepInterval = 0.92; // 手持ち歩行リズム（約1.08歩/秒）に同期
+  let t = startTimeSec + 0.35;
+  let stepCount = 0;
+
+  while (t < startTimeSec + durationSec - 0.3) {
+    const isLeft = stepCount % 2 === 0;
+    const jitter = ((stepCount * 37) % 11 - 5) * 0.008; // 微細な人間らしいタイミング揺らぎ
+    const stepTime = t + jitter;
+
+    if (footstepType === 'footstep_wood') {
+      // 木道・板張り：低い木の響き（コツッ）
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'triangle';
+      const baseFreq = isLeft ? 195 : 220;
+      osc.frequency.setValueAtTime(baseFreq, stepTime);
+      osc.frequency.exponentialRampToValueAtTime(75, stepTime + 0.075);
+      g.gain.setValueAtTime(0.001, stepTime);
+      g.gain.linearRampToValueAtTime(0.45, stepTime + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, stepTime + 0.09);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(stepTime);
+      osc.stop(stepTime + 0.11);
+      activeNodes.push(osc);
+    } else {
+      // 雪道（ザクッ） / 砂利道（ジャリッ）
+      const src = audioCtx.createBufferSource();
+      src.buffer = stepNoiseBuf;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      if (footstepType === 'footstep_snow') {
+        filter.frequency.setValueAtTime(isLeft ? 2100 : 2450, stepTime);
+        filter.Q.setValueAtTime(1.1, stepTime);
+      } else {
+        // footstep_gravel
+        filter.frequency.setValueAtTime(isLeft ? 3200 : 3700, stepTime);
+        filter.Q.setValueAtTime(1.8, stepTime);
+      }
+
+      const g = audioCtx.createGain();
+      const dur = footstepType === 'footstep_snow' ? 0.18 : 0.14;
+      g.gain.setValueAtTime(0.001, stepTime);
+      g.gain.linearRampToValueAtTime(footstepType === 'footstep_snow' ? 0.42 : 0.32, stepTime + 0.025);
+      g.gain.linearRampToValueAtTime(footstepType === 'footstep_snow' ? 0.28 : 0.18, stepTime + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.001, stepTime + dur);
+
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(masterGain);
+      src.start(stepTime);
+      src.stop(stepTime + dur + 0.02);
+      activeNodes.push(src);
+    }
+
+    t += baseStepInterval;
+    stepCount++;
+  }
+
+  return {
+    stop: () => {
+      activeNodes.forEach(n => { try { n.stop(); } catch {} });
+    }
+  };
+}
+
 // fal.ai Image-to-Video で各静止画を3〜5秒の9:16 POV動画へ非同期変換する
 async function generatePovVideoClipsForItems(items, falModel, statusEl) {
   const results = [];
@@ -1307,6 +1392,8 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
   const language = isPov ? 'en' : 'ja';
   const ambientSound = isPov ? (options.ambientSound || 'wind') : 'none';
   const ambientVolume = isPov ? (Number(options.ambientVolume) || 0.15) : 0;
+  const footstepSfx = isPov ? (options.footstepSfx || 'none') : 'none';
+  const footstepVolume = isPov ? (Number(options.footstepVolume) || 0.18) : 0;
 
   const width = 720;
   const height = 1280;
@@ -1601,6 +1688,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     let audioStartCtxTime = null;
     let perfStartTime = null;
     let ambientController = null;
+    let footstepController = null;
     let stopped = false;
     const statusElLive = document.getElementById('facelessStatusMessage');
 
@@ -1612,6 +1700,10 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
       if (ambientController) {
         ambientController.stop();
         ambientController = null;
+      }
+      if (footstepController) {
+        footstepController.stop();
+        footstepController = null;
       }
       bgClips.forEach(c => {
         if (c.type === 'video' && c.el) {
@@ -1846,11 +1938,14 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     audioStartCtxTime = audioCtx.currentTime + 0.03;
     source.start(audioStartCtxTime);
 
-    // 英語POVモードの環境音ミックスを開始
+    // 英語POVモードの環境音・無料歩行音ミックスを開始
     if (isPov && ambientSound && ambientSound !== 'none') {
       startAmbientAudioTrack(audioCtx, dest, ambientSound, ambientVolume, audioStartCtxTime, durationSec)
         .then(ctrl => { ambientController = ctrl; })
         .catch(() => {});
+    }
+    if (isPov && footstepSfx && footstepSfx !== 'none') {
+      footstepController = startFootstepSfxTrack(audioCtx, dest, footstepSfx, footstepVolume, audioStartCtxTime, durationSec);
     }
 
     drawFrame();
@@ -1922,10 +2017,15 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
           : cleanScriptForVoice;
       })();
 
+    const voiceEmotion = document.getElementById('voiceEmotionSelect')?.value || 'neutral';
+    const voiceSpeed = Number(document.getElementById('voiceSpeedSelect')?.value || 1.0);
+
     const reqBody = {
       action: 'start',
       text: fullVoiceText,
       language,
+      emotion: voiceEmotion,
+      speed: voiceSpeed,
       subtitleSegments,
       voiceName: isPov ? 'endo_inbound_en' : 'endo_faceless'
     };
@@ -2028,6 +2128,8 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     const povFalModel = document.getElementById('povFalModel')?.value || 'seedance-1.5-pro';
     const ambientSound = document.getElementById('povAmbientSound')?.value || 'wind';
     const ambientVolume = Number(document.getElementById('povAmbientVolume')?.value || 0.15);
+    const footstepSfx = document.getElementById('povFootstepSfx')?.value || 'none';
+    const footstepVolume = Number(document.getElementById('povFootstepVolume')?.value || 0.18);
 
     if (enablePovAi && bgItemsForRender.length > 0) {
       if (generateFacelessVideoBtn) {
@@ -2057,7 +2159,9 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
       {
         mode: isPov ? 'en_inbound_pov' : 'ja_domestic',
         ambientSound,
-        ambientVolume
+        ambientVolume,
+        footstepSfx,
+        footstepVolume
       }
     );
 

@@ -16,17 +16,23 @@ function getFalKey() {
   return falKey;
 }
 
-function buildSpeechPayload(text, language = 'ja') {
+const ALLOWED_EMOTIONS = new Set(['neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised']);
+
+function buildSpeechPayload(text, language = 'ja', options = {}) {
   const voiceId = String(process.env.FAL_MINIMAX_VOICE_ID || DEFAULT_ENDO_MINIMAX_VOICE_ID).trim().replace(/^["']|["']$/g, '');
   const languageBoost = language === 'en' ? 'English' : 'Japanese';
+  const emotion = ALLOWED_EMOTIONS.has(options.emotion) ? options.emotion : 'neutral';
+  const rawSpeed = Number(options.speed);
+  const speed = Number.isFinite(rawSpeed) ? Math.max(0.7, Math.min(1.3, rawSpeed)) : 1.0;
+
   return {
     prompt: text,
     voice_setting: {
       voice_id: voiceId,
-      speed: 1.0,
+      speed,
       vol: 1.0,
       pitch: 0,
-      emotion: 'neutral'
+      emotion
     },
     audio_setting: {
       format: 'mp3',
@@ -45,7 +51,7 @@ function buildSpeechPayload(text, language = 'ja') {
 async function startFalMinimaxVoiceJob(text, options = {}) {
   const falKey = getFalKey();
   const language = options.language === 'en' ? 'en' : 'ja';
-  const payload = buildSpeechPayload(text, language);
+  const payload = buildSpeechPayload(text, language, options);
 
   const res = await fetch(`https://queue.fal.run/${FAL_SPEECH_ENDPOINT}`, {
     method: 'POST',
@@ -140,7 +146,7 @@ async function checkFalMinimaxVoiceJob(statusUrl, responseUrl) {
 async function generateVoiceFromFalMinimax(text, filename, options = {}) {
   const falKey = getFalKey();
   const language = options.language === 'en' ? 'en' : 'ja';
-  const payload = buildSpeechPayload(text, language);
+  const payload = buildSpeechPayload(text, language, options);
 
   const response = await fetch(`https://fal.run/${FAL_SPEECH_ENDPOINT}`, {
     method: 'POST',

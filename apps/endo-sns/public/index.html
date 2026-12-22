@@ -330,6 +330,22 @@
                       <input type="range" id="povAmbientVolume" min="0.05" max="0.4" step="0.01" value="0.15" style="width: 100%;" />
                     </div>
                   </div>
+
+                  <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 160px;">
+                      <label for="povFootstepSfx" style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 3px; font-weight: bold;">🥾 歩行音・足音ミックス（無料・手持ち揺れと同期）:</label>
+                      <select id="povFootstepSfx" style="width: 100%; padding: 7px 8px; border-radius: 6px; background: #0f172a; color: white; border: 1px solid #334155; font-size: 12px;">
+                        <option value="none" selected>🔇 歩行音なし</option>
+                        <option value="footstep_snow">❄️ 雪道を歩く音（ザクッ、ザクッ）</option>
+                        <option value="footstep_gravel">🪨 山道・砂利道を歩く音（ジャリッ、ジャリッ）</option>
+                        <option value="footstep_wood">🪵 木道・古民家の床を歩く音（コツ、コツ）</option>
+                      </select>
+                    </div>
+                    <div style="width: 120px;">
+                      <label for="povFootstepVolume" style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 3px;">歩行音の音量:</label>
+                      <input type="range" id="povFootstepVolume" min="0.05" max="0.45" step="0.01" value="0.18" style="width: 100%;" />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -354,8 +370,29 @@
             <!-- 顔出しなし制作エリア（デフォルト表示） -->
             <div id="facelessPanel" class="stack-gap">
               <p style="font-size: 12px; color: #94a3b8; margin: 0;">
-                ステップ2の台本から <strong>Cartesia で遠藤正俊本人のクローン音声</strong> を生成し、ステップ3の風景背景と合わせて顔出しなしショート動画を制作します。
+                ステップ2または各画像カードのメッセージから <strong>遠藤正俊本人のクローン音声（MiniMax Speech 2.8 HD）</strong> を生成し、背景と合わせてショート動画を制作します。
               </p>
+
+              <!-- 🎭 遠藤正俊クローン音声の感情トーン＆話速設定 -->
+              <div style="display: flex; gap: 10px; flex-wrap: wrap; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 8px 10px;">
+                <div style="flex: 1; min-width: 150px;">
+                  <label for="voiceEmotionSelect" style="font-size: 11px; color: #7dd3fc; font-weight: bold; display: block; margin-bottom: 3px;">🎭 遠藤クローン音声の感情:</label>
+                  <select id="voiceEmotionSelect" style="width: 100%; padding: 6px 8px; border-radius: 6px; background: #0b1120; color: white; border: 1px solid #334155; font-size: 12px;">
+                    <option value="neutral" selected>🌿 落ち着いた標準（自然・思索）</option>
+                    <option value="happy">☀️ 温かく穏やか（喜び・明るめ）</option>
+                    <option value="surprised">✨ 驚き・感動（POVの発見感）</option>
+                    <option value="sad">🍂 しみじみ・哀愁（静かな語り）</option>
+                  </select>
+                </div>
+                <div style="width: 135px;">
+                  <label for="voiceSpeedSelect" style="font-size: 11px; color: #7dd3fc; font-weight: bold; display: block; margin-bottom: 3px;">⚡ 話すスピード:</label>
+                  <select id="voiceSpeedSelect" style="width: 100%; padding: 6px 8px; border-radius: 6px; background: #0b1120; color: white; border: 1px solid #334155; font-size: 12px;">
+                    <option value="0.9">🐢 ゆったり (0.9x)</option>
+                    <option value="1.0" selected>🎯 標準 (1.0x)</option>
+                    <option value="1.08">🏃 ややテンポ良く (1.08x)</option>
+                  </select>
+                </div>
+              </div>
               <button type="button" id="generateFacelessVideoBtn" class="primary-btn" style="background: linear-gradient(135deg, #10b981 0%, #0284c7 100%); width: 100%; font-size: 15px; font-weight: bold; padding: 12px; border: none; border-radius: 8px; color: white; cursor: pointer;">
                 🎙️ 顔出しなしショート動画を制作する（クローン音声＋背景）
               </button>
@@ -664,6 +701,6 @@
     <audio id="narrationAudio" style="display: none;"></audio>
     <audio id="bgmAudio" style="display: none;"></audio>
 
-    <script type="module" src="index.js?v=20261222_pov5"></script>
+    <script type="module" src="index.js?v=20261222_pov6"></script>
   </body>
 </html>
