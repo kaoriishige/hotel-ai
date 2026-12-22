@@ -94,6 +94,8 @@ function updateAppModeUI() {
   const hookEl = document.getElementById('hookText');
   const scriptEl = document.getElementById('ownerComment');
   const ragBtn = document.getElementById('generateRagBtn');
+  const readingLabelEl = document.getElementById('facelessReadingLabel');
+  const regenReadingBtnEl = document.getElementById('regenerateWithEditedReadingBtn');
 
   if (inboundTargetPanel) inboundTargetPanel.style.display = isPov ? 'block' : 'none';
   if (inboundPovSettingsPanel) inboundPovSettingsPanel.style.display = isPov ? 'flex' : 'none';
@@ -111,9 +113,11 @@ function updateAppModeUI() {
 
     if (mediaFilesLabel) mediaFilesLabel.textContent = '📸 POV用写真をまとめてアップロード（3〜12枚推奨・全比率自動9:16カバー変換）:';
     if (mediaFilesHint) mediaFilesHint.textContent = '💡 横長16:9・4:3・正方形・縦長すべて自動で1080×1920（9:16）へ中央クロップ。画像ごとに動きプリセットとメモを指定できます。';
-    if (step4Title) step4Title.textContent = '🌏 インバウンド英語POVショート動画制作（Cartesia英語＋手持ちPOV）';
+    if (step4Title) step4Title.textContent = '🌏 インバウンド英語POVショート動画制作（MiniMax英語クローン＋手持ちPOV）';
     if (genBtn) genBtn.textContent = '🌏 英語POVショート動画を制作する（9:16・英語音声＆テロップ）';
     if (ragBtn) ragBtn.textContent = '🤖 このテーマで英語POV台本をAI生成する ➔';
+    if (readingLabelEl) readingLabelEl.textContent = '🗣️ 実際に読み上げた英語ナレーション（確認・微調整用）:';
+    if (regenReadingBtnEl) regenReadingBtnEl.textContent = '🔄 この英語テキストで音声＆動画を作り直す';
     if (hookEl) hookEl.placeholder = 'Example: Only 137 days a year.';
     if (scriptEl) scriptEl.placeholder = 'Enter 15-30s English POV script (45-75 words) or click AI generate above.';
   } else {
@@ -122,6 +126,8 @@ function updateAppModeUI() {
     if (step4Title) step4Title.textContent = '🎙️ 顔出しなしショート動画制作（クローン音声＋背景）';
     if (genBtn) genBtn.textContent = '🎙️ 顔出しなしショート動画を制作する（クローン音声＋背景）';
     if (ragBtn) ragBtn.textContent = '🤖 このテーマ・地名を深層調査して台本をAI出力する ➔';
+    if (readingLabelEl) readingLabelEl.textContent = '📖 漢字調査済み・音声読み上げ用ひらがな（テロップは漢字のまま維持）:';
+    if (regenReadingBtnEl) regenReadingBtnEl.textContent = '🔄 このひらがな読みで音声＆動画を作り直す';
     if (hookEl) hookEl.placeholder = '例：pH2.1の強酸性。地球の熱が、人のプライドを溶かす。';
     if (scriptEl) scriptEl.placeholder = 'ここに本人の台本を入力するか、「🤖 このテーマ・地名を深層調査して台本をAI出力する」を押すと自動入力されます。';
   }
