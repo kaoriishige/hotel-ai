@@ -1791,7 +1791,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     const safeRight = 120;
     const maxSafeWidth = width - safeLeft - safeRight; // 520px
     const centerX = safeLeft + maxSafeWidth / 2;       // 340px（右UIを避けた視覚中央）
-    const safeCenterY = Math.round(height * 0.70);     // 画面中央よりやや下（下部UIを回避しつつ視認性最適位置）
+    const safeCenterY = Math.round(height * 0.54);     // 元の0.62から約1cm上へ配置
 
     const fontStack = '"Montserrat", "Arial Black", "Helvetica Neue", "Segoe UI", Arial, sans-serif';
     let fontSize = isHook ? 56 : 48;
