@@ -7,8 +7,8 @@ const { getBucket } = require('./firebase-admin');
  * @param {{ returnDetails?: boolean, language?: string }} [options]
  */
 async function generateVoiceFromCartesia(text, filename, options = {}) {
-  const apiKey = process.env.CARTESIA_API_KEY;
-  const voiceId = process.env.CARTESIA_VOICE_ID;
+  const apiKey = String(process.env.CARTESIA_API_KEY || '').trim().replace(/^["']|["']$/g, '');
+  const voiceId = String(process.env.CARTESIA_VOICE_ID || '').trim().replace(/^["']|["']$/g, '');
   if (!apiKey) {
     throw new Error('CARTESIA_API_KEY is not configured');
   }
