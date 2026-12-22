@@ -910,6 +910,101 @@ document.querySelectorAll('input[name="videoStyleMode"]').forEach(radio => {
   radio.addEventListener('change', updateVideoStyleUI);
 });
 
+// AudioBuffer を WAV Blob にエンコード（セグメント連結後の音声試聴・ダウンロード用）
+function encodeAudioBufferToWavBlob(audioBuf) {
+  const numChannels = 1;
+  const sampleRate = audioBuf.sampleRate;
+  const samples = audioBuf.getChannelData(0);
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * numChannels * 2, true);
+  view.setUint16(32, numChannels * 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, samples.length * 2, true);
+
+  let offset = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    offset += 2;
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+// セグメント別AudioBufferを連結し、各テロップの100%実測タイムスタンプ(exactTimings)を算出する
+async function buildConcatenatedSegmentAudio(segmentAudioList, gapSec = 0.22) {
+  const tempCtx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    const decoded = [];
+    for (const seg of segmentAudioList) {
+      const ab = await loadAudioArrayBuffer(seg.audioDataUrl, seg.audioUrl);
+      const buf = await tempCtx.decodeAudioData(ab);
+      decoded.push(buf);
+    }
+    if (decoded.length === 0) throw new Error('音声セグメントのデコードに失敗しました');
+
+    const sampleRate = decoded[0].sampleRate;
+    const gapSamples = Math.round(sampleRate * gapSec);
+
+    // 各セグメントの前後無音を軽くトリム（自然な繋がり＋ズレ0ms）
+    const trimBuffer = (buf) => {
+      const ch = buf.getChannelData(0);
+      const th = 0.006;
+      let start = 0;
+      while (start < ch.length - 1 && Math.abs(ch[start]) < th) start++;
+      let end = ch.length - 1;
+      while (end > start && Math.abs(ch[end]) < th) end--;
+      const padStart = Math.max(0, start - Math.round(buf.sampleRate * 0.04));
+      const padEnd = Math.min(ch.length, end + Math.round(buf.sampleRate * 0.06));
+      return ch.subarray(padStart, Math.max(padStart + 1, padEnd));
+    };
+
+    const trimmedArrays = decoded.map(trimBuffer);
+    const totalSamples = trimmedArrays.reduce((sum, arr) => sum + arr.length, 0) + gapSamples * Math.max(0, trimmedArrays.length - 1);
+    const mergedBuf = tempCtx.createBuffer(1, totalSamples, sampleRate);
+    const out = mergedBuf.getChannelData(0);
+
+    const exactTimings = [];
+    let cursor = 0;
+    for (let i = 0; i < trimmedArrays.length; i++) {
+      const arr = trimmedArrays[i];
+      out.set(arr, cursor);
+      const startSec = cursor / sampleRate;
+      const endSec = (cursor + arr.length + (i < trimmedArrays.length - 1 ? gapSamples * 0.5 : 0)) / sampleRate;
+      exactTimings.push({
+        start: i === 0 ? 0 : Number((startSec - gapSec * 0.5).toFixed(3)),
+        end: Number(endSec.toFixed(3))
+      });
+      cursor += arr.length + gapSamples;
+    }
+
+    const wavBlob = encodeAudioBufferToWavBlob(mergedBuf);
+    const wavBlobUrl = URL.createObjectURL(wavBlob);
+    const wavArrayBuffer = await wavBlob.arrayBuffer();
+    return {
+      wavBlobUrl,
+      wavArrayBuffer,
+      exactTimings,
+      totalDuration: mergedBuf.duration
+    };
+  } finally {
+    tempCtx.close().catch(() => {});
+  }
+}
+
 // Base64 Data URL または HTTP URL から音声ArrayBufferを確実に取得（CORS回避対応）
 async function loadAudioArrayBuffer(audioDataUrl, audioUrl) {
   const inlineSource = (audioDataUrl && audioDataUrl.startsWith('data:'))
@@ -1452,7 +1547,9 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
   if (audioCtx.state === 'suspended') {
     await audioCtx.resume().catch(() => {});
   }
-  const audioArrayBuffer = await loadAudioArrayBuffer(audioSource?.audioDataUrl, audioSource?.audioUrl || audioSource);
+  const audioArrayBuffer = audioSource?.preDecodedArrayBuffer
+    ? audioSource.preDecodedArrayBuffer.slice(0)
+    : await loadAudioArrayBuffer(audioSource?.audioDataUrl, audioSource?.audioUrl || audioSource);
   const audioBuf = await audioCtx.decodeAudioData(audioArrayBuffer);
   const durationSec = Math.max(3, audioBuf.duration + 0.5);
 
@@ -2020,8 +2117,19 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     const voiceEmotion = document.getElementById('voiceEmotionSelect')?.value || 'neutral';
     const voiceSpeed = Number(document.getElementById('voiceSpeedSelect')?.value || 1.0);
 
+    const safeParseJsonResponse = async (response) => {
+      const raw = await response.text();
+      try {
+        return JSON.parse(raw);
+      } catch {
+        throw new Error(`サーバー応答エラー (HTTP ${response.status})。時間をおいて再度お試しください。`);
+      }
+    };
+
+    // セグメントが2つ以上（＆手動ひらがな上書きでない）場合は「テロップ1枚ごとに並列音声生成→実測連結」でズレ0.000秒を実現
+    const useSegmentBatch = subtitleSegments.length >= 2 && !(spokenTextOverride && spokenTextOverride.trim());
     const reqBody = {
-      action: 'start',
+      action: useSegmentBatch ? 'start_batch' : 'start',
       text: fullVoiceText,
       language,
       emotion: voiceEmotion,
@@ -2033,15 +2141,6 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
       reqBody.spokenTextOverride = spokenTextOverride.trim();
     }
 
-    const safeParseJsonResponse = async (response) => {
-      const raw = await response.text();
-      try {
-        return JSON.parse(raw);
-      } catch {
-        throw new Error(`サーバー応答エラー (HTTP ${response.status})。時間をおいて再度お試しください。`);
-      }
-    };
-
     const res = await fetch('/.netlify/functions/generate-voice', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2052,7 +2151,65 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
       throw new Error(data.error || 'クローン音声の生成に失敗しました');
     }
 
-    // 非同期Queueジョブの場合は完了までポーリング（Netlify 10秒タイムアウトを完全回避）
+    let preDecodedAudioArrayBuffer = null;
+
+    // パターンA：セグメント別並列バッチ生成（各テロップの実測尺で100%完全同期）
+    if (data.status === 'PENDING_BATCH' && Array.isArray(data.jobs) && data.jobs.length > 0) {
+      const startMeta = { ...data };
+      const pendingJobs = new Map(data.jobs.map(j => [j.index, j]));
+      const completedMap = new Map();
+
+      for (let attempt = 1; attempt <= 50 && pendingJobs.size > 0; attempt++) {
+        await new Promise(r => setTimeout(r, 1800));
+        if (statusEl) {
+          statusEl.textContent = isPov
+            ? `🌏 遠藤クローン英語音声をシーン別並列生成中... (${completedMap.size}/${data.jobs.length}完了・${Math.round(attempt * 1.8)}秒)`
+            : `🎙️ 遠藤クローン音声をシーン別並列生成中... (${completedMap.size}/${data.jobs.length}完了・${Math.round(attempt * 1.8)}秒)`;
+        }
+        const pollRes = await fetch('/.netlify/functions/generate-voice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'poll_batch',
+            jobs: Array.from(pendingJobs.values())
+          })
+        });
+        const pollData = await safeParseJsonResponse(pollRes);
+        if (!pollRes.ok) {
+          throw new Error(pollData.error || '音声バッチ確認中にエラーが発生しました');
+        }
+        for (const item of (pollData.results || [])) {
+          if (item.status === 'COMPLETED' && (item.audioDataUrl || item.audioUrl)) {
+            completedMap.set(item.index, item);
+            pendingJobs.delete(item.index);
+          } else if (item.status === 'FAILED') {
+            throw new Error(item.error || `シーン${item.index + 1}の音声生成に失敗しました`);
+          }
+        }
+      }
+
+      if (pendingJobs.size > 0) {
+        throw new Error('一部の音声生成がタイムアウトしました。もう一度お試しください。');
+      }
+
+      const orderedSegments = data.jobs
+        .map(j => completedMap.get(j.index))
+        .filter(Boolean);
+
+      if (statusEl) statusEl.textContent = '🔗 シーン別音声を連結して0.00秒同期タイムラインを作成中...';
+      const merged = await buildConcatenatedSegmentAudio(orderedSegments, 0.22);
+      preDecodedAudioArrayBuffer = merged.wavArrayBuffer;
+      data = {
+        ...startMeta,
+        status: 'COMPLETED',
+        audioUrl: merged.wavBlobUrl,
+        audioDataUrl: merged.wavBlobUrl,
+        subtitleTimings: merged.exactTimings,
+        timingAlignedBy: 'exact-segment-concat'
+      };
+    }
+
+    // パターンB：単一非同期Queueジョブ
     if (data.status === 'PENDING' && data.statusUrl && data.responseUrl) {
       const startMeta = { ...data };
       let completedData = null;
@@ -2150,7 +2307,7 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     }
 
     const rendered = await renderFacelessShortVideo(
-      { audioDataUrl: data.audioDataUrl, audioUrl: data.audioUrl },
+      { audioDataUrl: data.audioDataUrl, audioUrl: data.audioUrl, preDecodedArrayBuffer: preDecodedAudioArrayBuffer },
       bgItemsForRender,
       hook,
       script,

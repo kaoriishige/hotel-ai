@@ -8,7 +8,7 @@ const { ok, badRequest, methodNotAllowed, parseBody, json } = require('./_lib-en
 const { z } = require('zod');
 
 const schema = z.object({
-  action: z.enum(['sync', 'start', 'poll']).optional().default('sync'),
+  action: z.enum(['sync', 'start', 'poll', 'start_batch', 'poll_batch']).optional().default('sync'),
   text: z.string().optional(),
   language: z.enum(['ja', 'en']).optional().default('ja'),
   emotion: z.enum(['neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised']).optional().default('neutral'),
@@ -19,6 +19,12 @@ const schema = z.object({
   statusUrl: z.string().optional(),
   responseUrl: z.string().optional(),
   requestId: z.string().optional(),
+  jobs: z.array(z.object({
+    index: z.number(),
+    requestId: z.string().optional(),
+    statusUrl: z.string(),
+    responseUrl: z.string()
+  })).optional(),
   submissionId: z.string().optional(),
   voiceName: z.string().optional().default('Charon')
 });
@@ -31,6 +37,35 @@ exports.handler = async (event) => {
     const payload = schema.parse(parseBody(event));
     const language = payload.language === 'en' ? 'en' : 'ja';
     const hasFalKey = Boolean(process.env.FAL_API_KEY || process.env.FAL_KEY);
+
+    // =========================================================
+    // バッチ・ポーリング確認（action === 'poll_batch'）：セグメント別音声の並列確認
+    // =========================================================
+    if (payload.action === 'poll_batch') {
+      if (!Array.isArray(payload.jobs) || payload.jobs.length === 0) {
+        return badRequest('jobs 配列が必要です');
+      }
+      const results = await Promise.all(payload.jobs.map(async (job) => {
+        try {
+          const checked = await checkFalMinimaxVoiceJob(job.statusUrl, job.responseUrl);
+          if (checked.status === 'COMPLETED') {
+            return {
+              index: job.index,
+              status: 'COMPLETED',
+              audioUrl: checked.audioUrl,
+              audioDataUrl: checked.audioDataUrl
+            };
+          }
+          if (checked.status === 'FAILED') {
+            return { index: job.index, status: 'FAILED', error: checked.error || '音声生成失敗' };
+          }
+          return { index: job.index, status: checked.status };
+        } catch (err) {
+          return { index: job.index, status: 'FAILED', error: err.message };
+        }
+      }));
+      return ok({ ok: true, results });
+    }
 
     // =========================================================
     // ポーリング確認（action === 'poll'）：10秒タイムアウト完全回避
@@ -107,6 +142,44 @@ exports.handler = async (event) => {
       remainingKanjiCount = resolved.remainingKanjiCount || 0;
     }
     console.log(`[generate-voice] action=${payload.action} lang=${language} resolvedBy=${resolvedBy} (remainingKanji=${remainingKanjiCount}, segs=${segmentReadings.length})`);
+
+    // =========================================================
+    // セグメント別並列ジョブ開始（action === 'start_batch' & FAL_API_KEYあり）
+    // テロップ1枚ごとに音声を生成して実測尺で連結するため、テロップと音声のズレが0.000秒になる
+    // =========================================================
+    if (payload.action === 'start_batch' && hasFalKey && Array.isArray(payload.subtitleSegments) && payload.subtitleSegments.length > 0) {
+      const textsToSpeak = (language === 'ja' && segmentReadings.length === payload.subtitleSegments.length)
+        ? segmentReadings
+        : payload.subtitleSegments.map(s => String(s || '').replace(/[#＃][^\s#＃、。！？,.\n]+/g, '').trim());
+
+      const jobs = await Promise.all(textsToSpeak.map(async (segText, index) => {
+        const cleanSeg = String(segText || '').trim();
+        if (!cleanSeg) return null;
+        const job = await startFalMinimaxVoiceJob(cleanSeg, {
+          language,
+          emotion: payload.emotion,
+          speed: payload.speed
+        });
+        return {
+          index,
+          requestId: job.requestId,
+          statusUrl: job.statusUrl,
+          responseUrl: job.responseUrl
+        };
+      }));
+
+      return ok({
+        ok: true,
+        status: 'PENDING_BATCH',
+        jobs: jobs.filter(Boolean),
+        ttsProvider: 'fal-minimax-speech-2.8-hd',
+        spokenText,
+        segmentReadings,
+        readingResolvedBy: resolvedBy,
+        checkedReadings,
+        remainingKanjiCount
+      });
+    }
 
     // =========================================================
     // 非同期ジョブ開始（action === 'start' & FAL_API_KEYあり）

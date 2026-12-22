@@ -60,14 +60,14 @@ const FAL_MODELS = {
 };
 
 const MOTION_PRESET_PROMPTS = {
-  walk_forward: 'slow steady walking forward along the path, gentle footstep rhythm, natural forward perspective',
-  boat_pov: 'view from a slowly moving boat on calm water, gentle water drift, subtle ripples and reflections',
-  car_window: 'view looking out from a slow moving vehicle or train window, smooth lateral passing scenery',
-  look_around_subtle: 'standing still and slowly panning the smartphone slightly to take in the surrounding view, calm breathing motion',
-  auto: 'slow forward movement, subtle natural motion matching the scene'
+  walk_forward: 'actively walking forward along the path holding a smartphone at eye level, clear continuous forward movement advancing deeper into the scenery, natural gentle footstep rhythm and subtle handheld camera motion',
+  boat_pov: 'cruising steadily forward on a boat across the water holding a smartphone, clear forward gliding movement, visible water ripples, wake, and passing shoreline',
+  car_window: 'looking out from a moving train or car window holding a smartphone, continuous smooth lateral scenery motion passing by the window, natural parallax depth',
+  look_around_subtle: 'walking slowly forward while gently turning the smartphone camera from left to right to look around the surrounding landscape, natural eye-level exploration',
+  auto: 'actively walking forward into the scene holding a smartphone at eye level, clear steady forward movement with natural handheld walking feel'
 };
 
-const NEGATIVE_PROMPT = 'No drone shot, no sudden camera rotation, no morphing, no warping geometry, no artificial CGI look, no cinematic crane shot, no text overlay';
+const NEGATIVE_PROMPT = 'No static still image, no frozen frame, no drone shot, no sudden spinning, no morphing, no warping geometry, no artificial CGI look, no text overlay';
 
 function buildPovPrompt(motionPreset, memo) {
   const presetDesc = MOTION_PRESET_PROMPTS[motionPreset] || MOTION_PRESET_PROMPTS.auto;
@@ -75,9 +75,9 @@ function buildPovPrompt(motionPreset, memo) {
   const memoPart = cleanMemo ? ` Scene context: ${cleanMemo}.` : '';
 
   return [
-    'eye-level first-person POV, handheld smartphone footage.',
-    `slow forward movement, subtle natural motion, ${presetDesc}.`,
-    'natural daylight, authentic smartphone wide-angle lens, subtle snow/water/wind motion, realistic texture and depth.',
+    'Real-life eye-level first-person POV handheld smartphone video footage.',
+    `The person filming is ${presetDesc}.`,
+    'Authentic smartphone wide-angle lens, natural daylight, visible natural motion in snow, water, wind, and foliage, lifelike depth and parallax.',
     memoPart,
     `${NEGATIVE_PROMPT}.`
   ].join(' ').replace(/\s+/g, ' ').trim();
