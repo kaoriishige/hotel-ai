@@ -589,6 +589,74 @@ if (clearFacelessImagesBtn) {
   });
 }
 
+// 📷 X等への直接投稿用添付写真の削除ボタン
+const clearPostAttachFilesBtn = document.getElementById('clearPostAttachFilesBtn');
+if (clearPostAttachFilesBtn && postAttachFilesInput) {
+  clearPostAttachFilesBtn.addEventListener('click', () => {
+    postAttachFilesInput.value = '';
+  });
+}
+
+// ✂️ ステップ2のフック＆本文を、今の画像枚数（1枚目＝フック、2枚目以降＝本文分割）へ自動振り分け
+const distributeScriptToImagesBtn = document.getElementById('distributeScriptToImagesBtn');
+if (distributeScriptToImagesBtn) {
+  distributeScriptToImagesBtn.addEventListener('click', () => {
+    if (facelessBgItems.length === 0) {
+      alert('まず画像をアップロードしてください。');
+      return;
+    }
+    const isPov = isInboundPovMode();
+    const hookVal = stripHashtagsForVideo(hookText ? hookText.value : '');
+    const scriptVal = stripHashtagsForVideo(ownerComment ? ownerComment.value : '');
+    if (!hookVal && !scriptVal) {
+      alert('ステップ2にフックまたは台本本文を入力してから押してください。');
+      return;
+    }
+
+    const totalClips = facelessBgItems.length;
+    if (totalClips === 1) {
+      facelessBgItems[0].message = hookVal || scriptVal;
+      renderFacelessImagesList();
+      return;
+    }
+
+    // 1枚目＝冒頭フック（フックが空なら本文の先頭チャンク）
+    const rawChunks = isPov
+      ? splitEnglishSubtitleChunks(scriptVal, 8)
+      : splitIntoSubtitleChunks(scriptVal, 26);
+
+    if (hookVal) {
+      facelessBgItems[0].message = hookVal;
+      const bodySlots = totalClips - 1;
+      for (let i = 0; i < bodySlots; i++) {
+        facelessBgItems[i + 1].message = '';
+      }
+      if (rawChunks.length > 0) {
+        // チャンクを2枚目〜N枚目へ均等に割り当て
+        const buckets = Array.from({ length: bodySlots }, () => []);
+        rawChunks.forEach((ch, idx) => {
+          const bIdx = Math.min(bodySlots - 1, Math.floor((idx / rawChunks.length) * bodySlots));
+          buckets[bIdx].push(ch);
+        });
+        buckets.forEach((arr, i) => {
+          facelessBgItems[i + 1].message = arr.join(isPov ? ' ' : '');
+        });
+      }
+    } else {
+      const buckets = Array.from({ length: totalClips }, () => []);
+      rawChunks.forEach((ch, idx) => {
+        const bIdx = Math.min(totalClips - 1, Math.floor((idx / Math.max(1, rawChunks.length)) * totalClips));
+        buckets[bIdx].push(ch);
+      });
+      buckets.forEach((arr, i) => {
+        facelessBgItems[i].message = arr.join(isPov ? ' ' : '');
+      });
+    }
+
+    renderFacelessImagesList();
+  });
+}
+
 // 9:16 変換モード切り替え時の即時再プレビュー
 document.querySelectorAll('input[name="cropMode"]').forEach(radio => {
   radio.addEventListener('change', () => {

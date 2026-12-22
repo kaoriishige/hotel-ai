@@ -285,7 +285,8 @@
               <div id="facelessImagesContainer" style="display: none; margin-top: 10px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 10px; padding: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap;">
                   <span id="facelessImagesCount" style="font-size: 12px; font-weight: bold; color: #34d399;">🖼️ 選択中の背景画像: 0枚（最大5枚）</span>
-                  <div style="display: flex; gap: 6px;">
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" id="distributeScriptToImagesBtn" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #bae6fd; font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer;">✂️ ステップ2の台本を各画像に自動振り分け</button>
                     <button type="button" id="addMoreFacelessImagesBtn" style="background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #6ee7b7; font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer;">＋ 画像を追加</button>
                     <button type="button" id="clearFacelessImagesBtn" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; font-size: 11px; padding: 3px 8px; border-radius: 6px; cursor: pointer;">🗑️ すべてクリア</button>
                   </div>
@@ -333,8 +334,11 @@
               </div>
             </div>
 
-            <div>
-              <label for="postAttachFiles" style="font-weight: bold; font-size: 13px;">📷 直接投稿用の添付写真 (Xなど):</label>
+            <div style="margin-top: 6px; padding-top: 10px; border-top: 1px dashed #334155;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+                <label for="postAttachFiles" style="font-weight: bold; font-size: 12px; color: #94a3b8;">📷 X(旧Twitter)等への直接写真投稿用の添付欄（※動画制作には使用しません）:</label>
+                <button type="button" id="clearPostAttachFilesBtn" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; font-size: 11px; padding: 2px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap;">🗑️ 削除</button>
+              </div>
               <input id="postAttachFiles" type="file" accept="image/*" multiple />
             </div>
           </div>
@@ -660,6 +664,6 @@
     <audio id="narrationAudio" style="display: none;"></audio>
     <audio id="bgmAudio" style="display: none;"></audio>
 
-    <script type="module" src="index.js?v=20261222_pov2"></script>
+    <script type="module" src="index.js?v=20261222_pov3"></script>
   </body>
 </html>
