@@ -10,9 +10,9 @@ function normalizeForAlign(str) {
 }
 
 /**
- * WAV Buffer を OpenAI Whisper API に送信し、発話セグメント／文字の実測タイムスタンプを取得
+ * 音声 Buffer (WAV/MP3) を OpenAI Whisper API に送信し、発話セグメント／文字の実測タイムスタンプを取得
  */
-async function transcribeWithTimestamps(audioBuffer, promptHint = '', language = 'ja') {
+async function transcribeWithTimestamps(audioBuffer, promptHint = '', language = 'ja', contentType = 'audio/wav') {
   const apiKey = process.env.OPENAI_API_KEY || process.env.OPEN_AI_API;
   if (!apiKey || !audioBuffer || audioBuffer.length === 0) return null;
 
@@ -20,9 +20,10 @@ async function transcribeWithTimestamps(audioBuffer, promptHint = '', language =
   const timer = setTimeout(() => controller.abort(), 14000);
 
   try {
+    const isMp3 = String(contentType || '').includes('mpeg') || String(contentType || '').includes('mp3');
     const formData = new FormData();
-    const blob = new Blob([audioBuffer], { type: 'audio/wav' });
-    formData.append('file', blob, 'voice.wav');
+    const blob = new Blob([audioBuffer], { type: isMp3 ? 'audio/mpeg' : 'audio/wav' });
+    formData.append('file', blob, isMp3 ? 'voice.mp3' : 'voice.wav');
     formData.append('model', 'whisper-1');
     formData.append('language', language === 'en' ? 'en' : 'ja');
     formData.append('response_format', 'verbose_json');
@@ -61,13 +62,14 @@ async function transcribeWithTimestamps(audioBuffer, promptHint = '', language =
  * @param {string[]} subtitleSegments 画面に表示する元テロップ配列
  * @param {string[]} segmentReadings 各テロップのひらがな読み配列（英語時は元テキスト）
  * @param {string} [language='ja']
+ * @param {string} [contentType='audio/wav']
  */
-async function alignSubtitlesWithWhisper(audioBuffer, subtitleSegments, segmentReadings, language = 'ja') {
+async function alignSubtitlesWithWhisper(audioBuffer, subtitleSegments, segmentReadings, language = 'ja', contentType = 'audio/wav') {
   if (!Array.isArray(subtitleSegments) || subtitleSegments.length === 0) return null;
 
   const isEn = language === 'en';
   const hint = subtitleSegments.join(isEn ? ' ' : '');
-  const whisper = await transcribeWithTimestamps(audioBuffer, hint, language);
+  const whisper = await transcribeWithTimestamps(audioBuffer, hint, language, contentType);
   if (!whisper) return null;
 
   // word タイムスタンプがあれば最優先、なければ segment タイムスタンプを使用

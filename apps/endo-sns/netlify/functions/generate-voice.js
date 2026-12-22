@@ -1,5 +1,6 @@
 const { generateVoiceFromText } = require('./_lib/gemini-tts');
 const { generateVoiceFromCartesia } = require('./_lib/cartesia-tts');
+const { generateVoiceFromFalMinimax } = require('./_lib/fal-minimax-tts');
 const { resolveJapaneseReading } = require('./_lib/reading-resolver');
 const { alignSubtitlesWithWhisper } = require('./_lib/whisper-aligner');
 const { getDb } = require('./_lib/firebase-admin');
@@ -51,25 +52,40 @@ exports.handler = async (event) => {
     }
     console.log(`[generate-voice] lang=${language} resolvedBy=${resolvedBy} (remainingKanji=${remainingKanjiCount}, segs=${segmentReadings.length}): "${spokenText.substring(0, 50)}..."`);
 
-    // Cartesia の設定が存在する場合は Cartesia API で遠藤正俊クローン音声を生成し、
-    // そうでない場合は従来どおり Gemini API で生成する
+    // 音声生成優先順位:
+    // 1. fal.ai MiniMax Speech 2.8 HD（遠藤正俊オーナー本人クローン声・日本語/英語対応・従量課金約3円/本）
+    // 2. Cartesia API（設定がある場合）
+    // 3. Gemini TTS（フォールバック）
     let audioUrl;
     let audioDataUrl = null;
     let audioBuffer = null;
-    if (process.env.CARTESIA_API_KEY && process.env.CARTESIA_VOICE_ID) {
+    let audioContentType = 'audio/wav';
+    let ttsProvider = 'gemini';
+
+    if (process.env.FAL_API_KEY || process.env.FAL_KEY) {
+      const result = await generateVoiceFromFalMinimax(spokenText, filename, { returnDetails: true, language });
+      audioUrl = result.audioUrl;
+      audioDataUrl = result.audioDataUrl;
+      audioBuffer = result.audioBuffer || null;
+      audioContentType = result.contentType || 'audio/mpeg';
+      ttsProvider = 'fal-minimax-speech-2.8-hd';
+    } else if (process.env.CARTESIA_API_KEY && process.env.CARTESIA_VOICE_ID) {
       const result = await generateVoiceFromCartesia(spokenText, filename, { returnDetails: true, language });
       audioUrl = result.audioUrl;
       audioDataUrl = result.audioDataUrl;
       audioBuffer = result.audioBuffer || null;
+      audioContentType = 'audio/wav';
+      ttsProvider = 'cartesia';
     } else {
       audioUrl = await generateVoiceFromText(spokenText, filename, payload.voiceName);
+      ttsProvider = 'gemini';
     }
 
     // Whisper API で実際の音声波形からテロップの実測タイムスタンプを算出
     let subtitleTimings = null;
     let timingAlignedBy = 'fallback';
     if (audioBuffer && Array.isArray(payload.subtitleSegments) && payload.subtitleSegments.length > 0) {
-      const aligned = await alignSubtitlesWithWhisper(audioBuffer, payload.subtitleSegments, segmentReadings, language);
+      const aligned = await alignSubtitlesWithWhisper(audioBuffer, payload.subtitleSegments, segmentReadings, language, audioContentType);
       if (aligned && Array.isArray(aligned.timings) && aligned.timings.length === payload.subtitleSegments.length) {
         subtitleTimings = aligned.timings;
         timingAlignedBy = aligned.alignedBy;
@@ -95,6 +111,7 @@ exports.handler = async (event) => {
       ok: true,
       audioUrl,
       audioDataUrl,
+      ttsProvider,
       spokenText,
       segmentReadings,
       subtitleTimings,
