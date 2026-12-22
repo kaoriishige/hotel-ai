@@ -68,12 +68,14 @@ const MOTION_PRESET_PROMPTS = {
   auto: 'actively walking forward into the scene holding a smartphone at eye level, clear steady forward movement with natural handheld walking feel'
 };
 
-const NEGATIVE_PROMPT = 'No static still image, no frozen frame, no drone shot, no sudden spinning, no morphing, no warping geometry, no artificial CGI look, no text overlay';
+const NEGATIVE_PROMPT = 'No static still image, no frozen frame, no drone shot, no sudden spinning, no morphing, no warping geometry, no artificial CGI look, no text, no subtitles, no captions, no Japanese characters, no watermark, no lettering';
 
 function buildPovPrompt(motionPreset, memo) {
   const presetDesc = MOTION_PRESET_PROMPTS[motionPreset] || MOTION_PRESET_PROMPTS.auto;
-  const cleanMemo = String(memo || '').trim();
-  const memoPart = cleanMemo ? ` Scene context: ${cleanMemo}.` : '';
+  // 日本語が含まれるメモはAI動画内に日本語文字が焼き込まれる原因になるため除外し、英語メモのみ使用
+  const rawMemo = String(memo || '').trim();
+  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(rawMemo);
+  const memoPart = (rawMemo && !hasJapanese) ? ` Scene visual context (do not render any text): ${rawMemo}.` : '';
 
   return [
     'Real-life eye-level first-person POV handheld smartphone video footage.',

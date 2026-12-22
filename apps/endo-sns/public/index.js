@@ -1376,13 +1376,14 @@ async function generatePovVideoClipsForItems(items, falModel, statusEl) {
     }
     try {
       const compactImage = await shrinkForApi(item.optimizedBase64);
+      const safeMemo = String(item.memo || '').trim();
       const startRes = await fetch('/.netlify/functions/generate-pov-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageBase64: compactImage,
           motionPreset: item.motionPreset || 'walk_forward',
-          memo: item.memo || item.message || '',
+          memo: /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(safeMemo) ? '' : safeMemo,
           model: falModel,
           duration: 4
         })
@@ -1569,7 +1570,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
         v.crossOrigin = 'anonymous';
         v.muted = true;
         v.playsInline = true;
-        v.loop = true;
+        v.loop = false; // 4秒終了時に最初へワープ戻りせず最終フレームで自然に停止させる
         v.preload = 'auto';
         v.style.cssText = 'width:4px;height:4px;';
         hiddenVideoHost.appendChild(v);
