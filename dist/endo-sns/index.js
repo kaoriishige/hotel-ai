@@ -2030,21 +2030,34 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
 
       ctx.clearRect(0, 0, width, height);
       if (bgClips.length >= 2 && activeSub && typeof activeSub.clipIndex === 'number') {
-        // シーン1対1同期モード：現在のテロップに紐づく動画/画像を必ず表示し、次のシーンへ切り替わる直前でクロスフェード
+        // シーン1対1同期モード：同じ画像が複数テロップにまたがってもズームがガクッと戻らないよう連続スパンで計算
         const curClipIdx = Math.max(0, Math.min(bgClips.length - 1, activeSub.clipIndex));
         ensureClipPlayingFromStart(curClipIdx);
-        const subDur = Math.max(0.3, activeSub.end - activeSub.start);
-        const subElapsed = Math.max(0, elapsed - activeSub.start);
-        const curProgress = Math.min(1, subElapsed / subDur);
+
+        let spanStartIdx = safeIdx;
+        while (spanStartIdx > 0 && subtitleTimeline[spanStartIdx - 1]?.clipIndex === activeSub.clipIndex) {
+          spanStartIdx--;
+        }
+        let spanEndIdx = safeIdx;
+        while (spanEndIdx + 1 < subtitleTimeline.length && subtitleTimeline[spanEndIdx + 1]?.clipIndex === activeSub.clipIndex) {
+          spanEndIdx++;
+        }
+
+        const spanStart = subtitleTimeline[spanStartIdx].start;
+        const spanEnd = subtitleTimeline[spanEndIdx].end;
+        const spanDur = Math.max(0.3, spanEnd - spanStart);
+        const spanElapsed = Math.max(0, elapsed - spanStart);
+        const curProgress = Math.min(1, spanElapsed / spanDur);
 
         drawClipSource(bgClips[curClipIdx], curProgress, elapsed, curClipIdx % 2 === 0, 1);
 
-        const nextClipIdx = nextSub && typeof nextSub.clipIndex === 'number'
-          ? Math.max(0, Math.min(bgClips.length - 1, nextSub.clipIndex))
+        const nextSpanSub = (spanEndIdx + 1 < subtitleTimeline.length) ? subtitleTimeline[spanEndIdx + 1] : null;
+        const nextClipIdx = nextSpanSub && typeof nextSpanSub.clipIndex === 'number'
+          ? Math.max(0, Math.min(bgClips.length - 1, nextSpanSub.clipIndex))
           : curClipIdx;
-        const fadeDur = Math.min(isPov ? 0.45 : 0.65, subDur * 0.25);
-        if (nextClipIdx !== curClipIdx && subElapsed > subDur - fadeDur) {
-          const nextAlpha = Math.max(0, Math.min(1, (subElapsed - (subDur - fadeDur)) / fadeDur));
+        const fadeDur = Math.min(isPov ? 0.45 : 0.65, spanDur * 0.25);
+        if (nextClipIdx !== curClipIdx && spanElapsed > spanDur - fadeDur) {
+          const nextAlpha = Math.max(0, Math.min(1, (spanElapsed - (spanDur - fadeDur)) / fadeDur));
           drawClipSource(bgClips[nextClipIdx], 0, elapsed, nextClipIdx % 2 === 0, nextAlpha);
         }
 
