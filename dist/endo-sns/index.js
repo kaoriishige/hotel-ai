@@ -1256,8 +1256,26 @@ async function startAmbientAudioTrack(audioCtx, dest, ambientType, volume, start
   };
 }
 
-// Web Audio API で無料の歩行音（雪道・砂利道・木道）を手持ち歩行リズムに合わせて自動ミックス
-function startFootstepSfxTrack(audioCtx, dest, footstepType, volume, startTimeSec, durationSec) {
+// シーンの動きプリセット＋テキスト内容から最適な歩行音種別を自動判定
+function detectAutoFootstepTypeForScene(sceneText, motionPreset, globalHintText = '') {
+  if (motionPreset === 'boat_pov' || motionPreset === 'car_window') {
+    return 'none';
+  }
+  const combined = `${sceneText || ''} ${globalHintText || ''}`;
+  if (/車窓|電車|列車|只見線|遊覧船|船|ボート|train|boat|car|drive|cruise/i.test(sceneText || '')) {
+    return 'none';
+  }
+  if (/雪|冬|スキー|ゲレンデ|圧雪|氷|snow|winter|ski|powder|ice/i.test(combined)) {
+    return 'footstep_snow';
+  }
+  if (/木道|レストラン|館内|古民家|曲家|建物|宿|wood|deck|boardwalk|restaurant|cabin|indoor/i.test(combined)) {
+    return 'footstep_wood';
+  }
+  return 'footstep_gravel';
+}
+
+// Web Audio API で無料の歩行音（雪道・砂利道・木道・シーン別自動判定）を手持ち歩行リズムに合わせて自動ミックス
+function startFootstepSfxTrack(audioCtx, dest, footstepType, volume, startTimeSec, durationSec, scenePlan = []) {
   if (!footstepType || footstepType === 'none' || volume <= 0) return null;
 
   const masterGain = audioCtx.createGain();
@@ -1273,17 +1291,33 @@ function startFootstepSfxTrack(audioCtx, dest, footstepType, volume, startTimeSe
     data[i] = Math.random() * 2 - 1;
   }
 
+  const resolveTypeAtOffset = (offsetSec) => {
+    if (footstepType !== 'auto') return footstepType;
+    const hit = Array.isArray(scenePlan)
+      ? scenePlan.find(s => offsetSec >= s.start && offsetSec < s.end)
+      : null;
+    return hit ? hit.footstepType : 'footstep_gravel';
+  };
+
   const activeNodes = [];
   const baseStepInterval = 0.92; // 手持ち歩行リズム（約1.08歩/秒）に同期
   let t = startTimeSec + 0.35;
   let stepCount = 0;
 
   while (t < startTimeSec + durationSec - 0.3) {
+    const offsetSec = t - startTimeSec;
+    const currentType = resolveTypeAtOffset(offsetSec);
+    if (!currentType || currentType === 'none') {
+      t += baseStepInterval;
+      stepCount++;
+      continue;
+    }
+
     const isLeft = stepCount % 2 === 0;
     const jitter = ((stepCount * 37) % 11 - 5) * 0.008; // 微細な人間らしいタイミング揺らぎ
     const stepTime = t + jitter;
 
-    if (footstepType === 'footstep_wood') {
+    if (currentType === 'footstep_wood') {
       // 木道・板張り：低い木の響き（コツッ）
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
@@ -1306,7 +1340,7 @@ function startFootstepSfxTrack(audioCtx, dest, footstepType, volume, startTimeSe
 
       const filter = audioCtx.createBiquadFilter();
       filter.type = 'bandpass';
-      if (footstepType === 'footstep_snow') {
+      if (currentType === 'footstep_snow') {
         filter.frequency.setValueAtTime(isLeft ? 2100 : 2450, stepTime);
         filter.Q.setValueAtTime(1.1, stepTime);
       } else {
@@ -1316,10 +1350,10 @@ function startFootstepSfxTrack(audioCtx, dest, footstepType, volume, startTimeSe
       }
 
       const g = audioCtx.createGain();
-      const dur = footstepType === 'footstep_snow' ? 0.18 : 0.14;
+      const dur = currentType === 'footstep_snow' ? 0.18 : 0.14;
       g.gain.setValueAtTime(0.001, stepTime);
-      g.gain.linearRampToValueAtTime(footstepType === 'footstep_snow' ? 0.42 : 0.32, stepTime + 0.025);
-      g.gain.linearRampToValueAtTime(footstepType === 'footstep_snow' ? 0.28 : 0.18, stepTime + dur * 0.55);
+      g.gain.linearRampToValueAtTime(currentType === 'footstep_snow' ? 0.42 : 0.32, stepTime + 0.025);
+      g.gain.linearRampToValueAtTime(currentType === 'footstep_snow' ? 0.28 : 0.18, stepTime + dur * 0.55);
       g.gain.exponentialRampToValueAtTime(0.001, stepTime + dur);
 
       src.connect(filter);
@@ -2195,7 +2229,16 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
         .catch(() => {});
     }
     if (footstepSfx && footstepSfx !== 'none') {
-      footstepController = startFootstepSfxTrack(audioCtx, dest, footstepSfx, footstepVolume, audioStartCtxTime, durationSec);
+      const globalHint = `${hookStr || ''} ${scriptStr || ''}`;
+      const footstepScenePlan = subtitleTimeline.map(s => {
+        const clip = (typeof s.clipIndex === 'number' && bgClips[s.clipIndex]) ? bgClips[s.clipIndex] : null;
+        return {
+          start: s.start,
+          end: s.end,
+          footstepType: detectAutoFootstepTypeForScene(s.text, clip?.motionPreset || 'auto', globalHint)
+        };
+      });
+      footstepController = startFootstepSfxTrack(audioCtx, dest, footstepSfx, footstepVolume, audioStartCtxTime, durationSec, footstepScenePlan);
     }
 
     drawFrame();
@@ -2438,7 +2481,7 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     const povFalModel = document.getElementById('povFalModel')?.value || 'seedance-1.5-pro';
     const ambientSound = document.getElementById('povAmbientSound')?.value || 'wind';
     const ambientVolume = Number(document.getElementById('povAmbientVolume')?.value || 0.15);
-    const footstepSfx = document.getElementById('povFootstepSfx')?.value || 'none';
+    const footstepSfx = document.getElementById('povFootstepSfx')?.value || 'auto';
     const footstepVolume = Number(document.getElementById('povFootstepVolume')?.value || 0.18);
 
     if (enablePovAi && bgItemsForRender.length > 0) {
