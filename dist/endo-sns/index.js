@@ -1950,6 +1950,7 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
       const blob = new Blob(chunks, { type: blobType });
       resolve({
         url: URL.createObjectURL(blob),
+        blob,
         ext: videoExt,
         mimeType: blobType,
         subtitleTimeline: subtitleTimeline.map(s => ({ text: s.text, start: s.start, end: s.end }))
@@ -2491,7 +2492,30 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
     }
 
     if (resultDiv) resultDiv.style.display = 'block';
-    if (statusEl) statusEl.textContent = `✅ 制作完了（${videoExt.toUpperCase()}形式）！プレビュー・ダウンロード、または動画接続スタジオへセットできます。`;
+    if (statusEl) statusEl.textContent = `✅ 制作完了（${videoExt.toUpperCase()}形式）！クラウドへ自動保存しています...`;
+
+    // ☁️ 完成動画を Firebase Storage + Firestore へ自動保存（ページを閉じても消えないように永続化）
+    if (rendered && rendered.blob) {
+      try {
+        const savedVideo = await saveVideoBlobToCloud(rendered.blob, {
+          title: (isPov && Array.isArray(data.translatedSegments) && data.translatedSegments[0])
+            ? data.translatedSegments[0]
+            : (hook || script.slice(0, 40) || 'ショート動画'),
+          mode: isPov ? 'en_inbound_pov' : 'ja_domestic',
+          hook: (isPov && Array.isArray(data.translatedSegments) && data.translatedSegments[0]) ? data.translatedSegments[0] : hook,
+          script: (isPov && Array.isArray(data.translatedSegments)) ? data.translatedSegments.join(' ') : script,
+          ext: videoExt
+        });
+        if (savedVideo && savedVideo.videoUrl) {
+          window.lastGeneratedAvatarVideoUrl = savedVideo.videoUrl;
+        }
+        if (statusEl) statusEl.textContent = `✅ 制作完了＆クラウド自動保存済み（${videoExt.toUpperCase()}）！下の「保存済み動画ライブラリ」からもいつでも再生・DL・削除できます。`;
+        loadSavedVideosLibrary();
+      } catch (saveErr) {
+        console.warn('クラウド自動保存エラー:', saveErr);
+        if (statusEl) statusEl.textContent = `✅ 制作完了（${videoExt.toUpperCase()}）※クラウド自動保存に失敗したため上のボタンからダウンロードしてください (${saveErr.message})`;
+      }
+    }
   } catch (err) {
     console.error('顔出しなし動画生成エラー:', err);
     if (statusEl) statusEl.textContent = '❌ エラー: ' + err.message;
@@ -2579,12 +2603,158 @@ if (regenerateWithEditedReadingBtn) {
     const hiraganaInput = document.getElementById('facelessSpokenHiraganaInput');
     const edited = hiraganaInput ? hiraganaInput.value.trim() : '';
     if (!edited) {
-      alert('読み上げ用のひらがなテキストを入力してください。');
+      alert('読み上げ用のテキストを入力してください。');
       return;
     }
     runFacelessVideoGeneration(edited);
   });
 }
+
+// ==========================================================
+// ☁️ 制作済み動画のクラウド自動保存・一覧表示・削除ライブラリ
+// ==========================================================
+async function saveVideoBlobToCloud(blob, meta = {}) {
+  const ext = meta.ext === 'webm' ? 'webm' : 'mp4';
+  const urlRes = await fetch('/.netlify/functions/saved-videos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'get_upload_url', ext })
+  });
+  const urlData = await urlRes.json();
+  if (!urlRes.ok || !urlData.uploadUrl) {
+    throw new Error(urlData.error || '保存用URLの発行に失敗しました');
+  }
+
+  const putRes = await fetch(urlData.uploadUrl, {
+    method: 'PUT',
+    headers: { 'Content-Type': urlData.contentType || (ext === 'webm' ? 'video/webm' : 'video/mp4') },
+    body: blob
+  });
+  if (!putRes.ok) {
+    throw new Error(`クラウドへのアップロードに失敗しました (HTTP ${putRes.status})`);
+  }
+
+  const confirmRes = await fetch('/.netlify/functions/saved-videos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'confirm_save',
+      id: urlData.id,
+      storagePath: urlData.storagePath,
+      title: meta.title || '',
+      mode: meta.mode || 'ja_domestic',
+      hook: meta.hook || '',
+      script: meta.script || '',
+      ext,
+      fileSizeBytes: blob.size || 0
+    })
+  });
+  const confirmData = await confirmRes.json();
+  if (!confirmRes.ok || !confirmData.ok) {
+    throw new Error(confirmData.error || '保存情報の記録に失敗しました');
+  }
+  return confirmData.video;
+}
+
+function escapeHtmlSafe(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function deleteSavedVideoById(id, btnEl) {
+  if (!confirm('この保存済み動画を完全に削除しますか？（クラウド上の動画ファイルも削除されます）')) return;
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳ 削除中...';
+  }
+  try {
+    const res = await fetch('/.netlify/functions/saved-videos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'delete', id })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || '削除に失敗しました');
+    }
+    await loadSavedVideosLibrary();
+  } catch (err) {
+    console.error('動画削除エラー:', err);
+    alert('削除に失敗しました: ' + err.message);
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.textContent = '🗑️ 削除';
+    }
+  }
+}
+
+async function loadSavedVideosLibrary() {
+  const grid = document.getElementById('savedVideosGrid');
+  if (!grid) return;
+  grid.innerHTML = '<div style="color: #94a3b8; font-size: 13px;">保存済み動画を読み込み中…</div>';
+
+  try {
+    const res = await fetch('/.netlify/functions/saved-videos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'list' })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || '一覧の取得に失敗しました');
+    }
+
+    const videos = Array.isArray(data.videos) ? data.videos : [];
+    if (videos.length === 0) {
+      grid.innerHTML = '<div style="color: #94a3b8; font-size: 13px;">まだ保存済みの動画はありません。動画を制作するとここに自動で保存されます。</div>';
+      return;
+    }
+
+    grid.innerHTML = videos.map(v => {
+      const isEn = v.mode === 'en_inbound_pov';
+      const modeBadge = isEn
+        ? '<span style="font-size:10px;background:rgba(56,189,248,0.2);color:#7dd3fc;border:1px solid #38bdf8;padding:1px 6px;border-radius:4px;">🌏 英語POV</span>'
+        : '<span style="font-size:10px;background:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid #10b981;padding:1px 6px;border-radius:4px;">🇯🇵 国内日本語</span>';
+      const dateStr = v.createdAt ? new Date(v.createdAt).toLocaleString('ja-JP') : '';
+      const mbStr = v.fileSizeBytes ? `${(v.fileSizeBytes / (1024 * 1024)).toFixed(1)} MB` : '';
+      const ext = v.ext || 'mp4';
+
+      return `
+        <div style="background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+            ${modeBadge}
+            <span style="font-size: 10px; color: #94a3b8;">${escapeHtmlSafe(dateStr)} ${mbStr ? `(${mbStr})` : ''}</span>
+          </div>
+          <video src="${escapeHtmlSafe(v.videoUrl)}" controls preload="metadata" style="width: 100%; max-height: 260px; border-radius: 8px; background: #000;"></video>
+          <div style="font-size: 12px; font-weight: bold; color: #f8fafc; line-height: 1.4; word-break: break-word;">${escapeHtmlSafe(v.title || '無題の動画')}</div>
+          <div style="display: flex; gap: 6px; margin-top: auto;">
+            <a href="${escapeHtmlSafe(v.videoUrl)}" download="endo_saved_${escapeHtmlSafe(v.id)}.${escapeHtmlSafe(ext)}" target="_blank" rel="noopener" style="flex: 1; text-align: center; background: #8b5cf6; color: white; font-size: 12px; font-weight: bold; padding: 7px 8px; border-radius: 6px; text-decoration: none;">📥 ${ext.toUpperCase()}保存</a>
+            <button type="button" data-delete-saved-id="${escapeHtmlSafe(v.id)}" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.6); color: #fca5a5; font-size: 12px; font-weight: bold; padding: 7px 10px; border-radius: 6px; cursor: pointer;">🗑️ 削除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('button[data-delete-saved-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-delete-saved-id');
+        if (id) deleteSavedVideoById(id, btn);
+      });
+    });
+  } catch (err) {
+    console.error('保存済み動画一覧エラー:', err);
+    grid.innerHTML = `<div style="color: #fca5a5; font-size: 12px;">⚠️ 保存済み一覧の読み込みに失敗しました: ${escapeHtmlSafe(err.message)}</div>`;
+  }
+}
+
+const refreshSavedVideosBtn = document.getElementById('refreshSavedVideosBtn');
+if (refreshSavedVideosBtn) {
+  refreshSavedVideosBtn.addEventListener('click', loadSavedVideosLibrary);
+}
+loadSavedVideosLibrary();
 
 // HeyGen AIアバター動画生成処理（ステップ3の画像を自動送信）
 const generateAvatarVideoBtn = document.getElementById('generateAvatarVideoBtn');

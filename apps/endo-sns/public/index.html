@@ -656,6 +656,20 @@
 
       </div>
 
+      <!-- 🎬 保存済み動画ライブラリ（自動保存・いつでも再生・ダウンロード・削除） -->
+      <section class="card" style="margin-top: 26px; border: 1px solid rgba(56, 189, 248, 0.45); background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(11, 17, 32, 0.98) 100%);">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #38bdf8; padding-bottom: 12px; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+          <div>
+            <h2 style="margin: 0; color: #7dd3fc;">🎬 保存済み動画ライブラリ（自動保存・再生・DL・削除）</h2>
+            <p style="margin: 4px 0 0; font-size: 12px; color: #94a3b8;">制作した動画は自動でクラウド保存されます。ページを閉じてもここからいつでも再生・ダウンロード・削除できます。</p>
+          </div>
+          <button type="button" id="refreshSavedVideosBtn" style="background: rgba(56, 189, 248, 0.2); border: 1px solid #38bdf8; color: #bae6fd; font-size: 12px; font-weight: bold; padding: 6px 12px; border-radius: 6px; cursor: pointer;">🔄 保存一覧を更新</button>
+        </div>
+        <div id="savedVideosGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;">
+          <div style="color: #94a3b8; font-size: 13px;">保存済み動画を読み込み中…</div>
+        </div>
+      </section>
+
       <!-- 投稿一覧・プレビュー管理エリア -->
       <section class="card queue-section" style="margin-top: 30px;">
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--brand); padding-bottom: 12px; margin-bottom: 16px;">
@@ -701,6 +715,6 @@
     <audio id="narrationAudio" style="display: none;"></audio>
     <audio id="bgmAudio" style="display: none;"></audio>
 
-    <script type="module" src="index.js?v=20261222_pov15"></script>
+    <script type="module" src="index.js?v=20261223_save1"></script>
   </body>
 </html>
