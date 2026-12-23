@@ -318,10 +318,7 @@
                     <div style="flex: 1; min-width: 160px;">
                       <label for="povAmbientSound" style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 3px; font-weight: bold;">🍃 環境音ミックス（AI音声の自然さUP）:</label>
                       <select id="povAmbientSound" style="width: 100%; padding: 7px 8px; border-radius: 6px; background: #0f172a; color: white; border: 1px solid #334155; font-size: 12px;">
-                        <option value="wind" selected>🌬️ 山の風・自然の空気（推奨）</option>
-                        <option value="snow">❄️ 雪と静寂の環境音</option>
-                        <option value="boat">🚤 船・穏やかな水面</option>
-                        <option value="river">🏞️ 渓流・川のせせらぎ</option>
+                        <option value="auto" selected>✨ 自動（場面別に雪/水面/渓流/風を自動切替）</option>
                         <option value="none">🔇 環境音なし</option>
                       </select>
                     </div>
@@ -335,10 +332,7 @@
                     <div style="flex: 1; min-width: 160px;">
                       <label for="povFootstepSfx" style="font-size: 11px; color: #cbd5e1; display: block; margin-bottom: 3px; font-weight: bold;">🥾 歩行音・足音ミックス（無料・手持ち揺れと同期）:</label>
                       <select id="povFootstepSfx" style="width: 100%; padding: 7px 8px; border-radius: 6px; background: #0f172a; color: white; border: 1px solid #334155; font-size: 12px;">
-                        <option value="auto" selected>✨ 自動判定（シーン別に雪/砂利/木道・船車はOFF）</option>
-                        <option value="footstep_snow">❄️ 雪道を歩く音に固定（ザクッ、ザクッ）</option>
-                        <option value="footstep_gravel">🪨 山道・砂利道を歩く音に固定（ジャリッ）</option>
-                        <option value="footstep_wood">🪵 木道・床を歩く音に固定（コツ、コツ）</option>
+                        <option value="auto" selected>✨ 自動（場面別に雪/砂利/木道・船車はOFF）</option>
                         <option value="none">🔇 歩行音なし</option>
                       </select>
                     </div>
@@ -717,6 +711,6 @@
     <audio id="narrationAudio" style="display: none;"></audio>
     <audio id="bgmAudio" style="display: none;"></audio>
 
-    <script type="module" src="index.js?v=20261223_save5"></script>
+    <script type="module" src="index.js?v=20261223_save6"></script>
   </body>
 </html>

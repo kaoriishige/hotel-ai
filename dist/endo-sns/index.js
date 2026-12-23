@@ -1175,15 +1175,31 @@ function buildSubtitleEntries(hookTextVal, scriptTextVal, language = 'ja', bgIte
   return entries;
 }
 
-// Web Audio API で環境音（雪・風・船・渓流）を生成し、ナレーション裏へ薄くミックスする
-async function startAmbientAudioTrack(audioCtx, dest, ambientType, volume, startTimeSec, durationSec) {
+// シーンの動きプリセット＋テキスト内容から最適な環境音種別を自動判定
+function detectAutoAmbientTypeForScene(sceneText, motionPreset, globalHintText = '') {
+  if (motionPreset === 'boat_pov') return 'boat';
+  const combined = `${sceneText || ''} ${globalHintText || ''}`;
+  if (/湖|船|ボート|水面|カルデラ|沼沢湖|奥只見|lake|boat|water|cruise/i.test(sceneText || '')) {
+    return 'boat';
+  }
+  if (/川|渓流|滝|箒川|river|stream|waterfall|creek/i.test(sceneText || '')) {
+    return 'river';
+  }
+  if (/雪|冬|スキー|ゲレンデ|圧雪|氷|snow|winter|ski|powder|ice/i.test(combined)) {
+    return 'snow';
+  }
+  return 'wind';
+}
+
+// Web Audio API で環境音（雪・風・船・渓流・シーン別自動切替）を生成し、ナレーション裏へ薄くミックスする
+async function startAmbientAudioTrack(audioCtx, dest, ambientType, volume, startTimeSec, durationSec, scenePlan = []) {
   if (!ambientType || ambientType === 'none' || volume <= 0) return null;
 
   const gainNode = audioCtx.createGain();
   gainNode.gain.setValueAtTime(Math.max(0.01, Math.min(0.45, Number(volume) || 0.15)), startTimeSec);
   gainNode.connect(dest);
 
-  // 渓流は既存の bgm-river.wav を優先利用
+  // 渓流固定時のみ既存の bgm-river.wav を優先利用
   if (ambientType === 'river') {
     try {
       const res = await fetch('bgm-river.wav');
@@ -1199,7 +1215,7 @@ async function startAmbientAudioTrack(audioCtx, dest, ambientType, volume, start
     } catch {}
   }
 
-  // ピンクノイズベースの自然な環境音シンセ（snow / wind / boat / riverフォールバック）
+  // ピンクノイズベースの自然な環境音シンセ（シーンごとにフィルタ周波数を滑らかに自動変化）
   const sampleRate = audioCtx.sampleRate;
   const noiseLen = Math.ceil(sampleRate * Math.min(8, Math.max(4, durationSec)));
   const noiseBuf = audioCtx.createBuffer(1, noiseLen, sampleRate);
@@ -1222,24 +1238,33 @@ async function startAmbientAudioTrack(audioCtx, dest, ambientType, volume, start
   noiseSrc.loop = true;
 
   const filter = audioCtx.createBiquadFilter();
-  if (ambientType === 'snow') {
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(340, startTimeSec);
-  } else if (ambientType === 'boat') {
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(420, startTimeSec);
-    filter.Q.setValueAtTime(0.8, startTimeSec);
+  filter.type = 'bandpass';
+  filter.Q.setValueAtTime(0.7, startTimeSec);
+
+  const freqByType = {
+    snow: 320,
+    boat: 440,
+    wind: 600,
+    river: 960
+  };
+
+  if (ambientType === 'auto' && Array.isArray(scenePlan) && scenePlan.length > 0) {
+    const firstFreq = freqByType[scenePlan[0].ambientType] || 560;
+    filter.frequency.setValueAtTime(firstFreq, startTimeSec);
+    scenePlan.forEach((seg, idx) => {
+      if (idx === 0) return;
+      const targetFreq = freqByType[seg.ambientType] || 560;
+      const changeAt = startTimeSec + Math.max(0.05, seg.start);
+      filter.frequency.linearRampToValueAtTime(targetFreq, changeAt + 0.5);
+    });
   } else {
-    // wind / river fallback
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(ambientType === 'wind' ? 580 : 950, startTimeSec);
-    filter.Q.setValueAtTime(0.6, startTimeSec);
+    filter.frequency.setValueAtTime(freqByType[ambientType] || 580, startTimeSec);
   }
 
   const lfo = audioCtx.createOscillator();
   const lfoGain = audioCtx.createGain();
   lfo.frequency.setValueAtTime(ambientType === 'boat' ? 0.28 : 0.18, startTimeSec);
-  lfoGain.gain.setValueAtTime(ambientType === 'snow' ? 60 : 180, startTimeSec);
+  lfoGain.gain.setValueAtTime(ambientType === 'snow' ? 60 : 160, startTimeSec);
   lfo.connect(lfoGain);
   lfoGain.connect(filter.frequency);
 
@@ -2222,20 +2247,28 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     audioStartCtxTime = audioCtx.currentTime + 0.03;
     source.start(audioStartCtxTime);
 
-    // 環境音・無料歩行音ミックスを開始（日本語/英語 共通）
+    // 環境音・無料歩行音ミックスを開始（日本語/英語 共通・場面別自動切替）
+    const globalAudioHint = `${hookStr || ''} ${scriptStr || ''}`;
     if (ambientSound && ambientSound !== 'none') {
-      startAmbientAudioTrack(audioCtx, dest, ambientSound, ambientVolume, audioStartCtxTime, durationSec)
+      const ambientScenePlan = subtitleTimeline.map(s => {
+        const clip = (typeof s.clipIndex === 'number' && bgClips[s.clipIndex]) ? bgClips[s.clipIndex] : null;
+        return {
+          start: s.start,
+          end: s.end,
+          ambientType: detectAutoAmbientTypeForScene(s.text, clip?.motionPreset || 'auto', globalAudioHint)
+        };
+      });
+      startAmbientAudioTrack(audioCtx, dest, ambientSound, ambientVolume, audioStartCtxTime, durationSec, ambientScenePlan)
         .then(ctrl => { ambientController = ctrl; })
         .catch(() => {});
     }
     if (footstepSfx && footstepSfx !== 'none') {
-      const globalHint = `${hookStr || ''} ${scriptStr || ''}`;
       const footstepScenePlan = subtitleTimeline.map(s => {
         const clip = (typeof s.clipIndex === 'number' && bgClips[s.clipIndex]) ? bgClips[s.clipIndex] : null;
         return {
           start: s.start,
           end: s.end,
-          footstepType: detectAutoFootstepTypeForScene(s.text, clip?.motionPreset || 'auto', globalHint)
+          footstepType: detectAutoFootstepTypeForScene(s.text, clip?.motionPreset || 'auto', globalAudioHint)
         };
       });
       footstepController = startFootstepSfxTrack(audioCtx, dest, footstepSfx, footstepVolume, audioStartCtxTime, durationSec, footstepScenePlan);
@@ -2479,7 +2512,7 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
 
     const enablePovAi = Boolean(document.getElementById('enablePovAiVideo')?.checked);
     const povFalModel = document.getElementById('povFalModel')?.value || 'seedance-1.5-pro';
-    const ambientSound = document.getElementById('povAmbientSound')?.value || 'wind';
+    const ambientSound = document.getElementById('povAmbientSound')?.value || 'auto';
     const ambientVolume = Number(document.getElementById('povAmbientVolume')?.value || 0.15);
     const footstepSfx = document.getElementById('povFootstepSfx')?.value || 'auto';
     const footstepVolume = Number(document.getElementById('povFootstepVolume')?.value || 0.18);
