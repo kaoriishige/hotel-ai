@@ -98,7 +98,7 @@ function updateAppModeUI() {
   const regenReadingBtnEl = document.getElementById('regenerateWithEditedReadingBtn');
 
   if (inboundTargetPanel) inboundTargetPanel.style.display = isPov ? 'block' : 'none';
-  if (inboundPovSettingsPanel) inboundPovSettingsPanel.style.display = isPov ? 'flex' : 'none';
+  if (inboundPovSettingsPanel) inboundPovSettingsPanel.style.display = 'flex';
 
   if (isPov) {
     // 英語POVモードでは顔出しなしモードへ自動切替
@@ -439,15 +439,15 @@ function renderFacelessImagesList() {
         <span style="position: absolute; top: 3px; left: 3px; background: ${badgeBg}; color: #052e16; font-size: 9px; font-weight: bold; padding: 1px 5px; border-radius: 4px;">${badgeLabel}</span>
       </div>
       <textarea data-field="message" data-idx="${idx}" rows="2" placeholder="${msgPlaceholder}" style="width: 100%; font-size: 11px; padding: 4px 5px; border-radius: 4px; background: #0b1120; color: #f8fafc; border: 1px solid ${isFirstHook ? 'rgba(245, 158, 11, 0.55)' : '#334155'}; box-sizing: border-box; resize: vertical; line-height: 1.35;">${String(item.message || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
+      <select data-field="motionPreset" data-idx="${idx}" style="width: 100%; font-size: 10px; padding: 3px 4px; border-radius: 4px; background: #1e293b; color: #f8fafc; border: 1px solid #334155;">
+        <option value="auto" ${(item.motionPreset || 'auto') === 'auto' ? 'selected' : ''}>✨ 動き: 自動判定</option>
+        <option value="walk_forward" ${item.motionPreset === 'walk_forward' ? 'selected' : ''}>🚶 walk_forward</option>
+        <option value="boat_pov" ${item.motionPreset === 'boat_pov' ? 'selected' : ''}>🚤 boat_pov</option>
+        <option value="car_window" ${item.motionPreset === 'car_window' ? 'selected' : ''}>🚃 car_window</option>
+        <option value="look_around_subtle" ${item.motionPreset === 'look_around_subtle' ? 'selected' : ''}>👀 look_around</option>
+      </select>
       ${isPov ? `
-        <select data-field="motionPreset" data-idx="${idx}" style="width: 100%; font-size: 10px; padding: 3px 4px; border-radius: 4px; background: #1e293b; color: #f8fafc; border: 1px solid #334155;">
-          <option value="auto" ${(item.motionPreset || 'auto') === 'auto' ? 'selected' : ''}>✨ 自動判定</option>
-          <option value="walk_forward" ${item.motionPreset === 'walk_forward' ? 'selected' : ''}>🚶 walk_forward</option>
-          <option value="boat_pov" ${item.motionPreset === 'boat_pov' ? 'selected' : ''}>🚤 boat_pov</option>
-          <option value="car_window" ${item.motionPreset === 'car_window' ? 'selected' : ''}>🚃 car_window</option>
-          <option value="look_around_subtle" ${item.motionPreset === 'look_around_subtle' ? 'selected' : ''}>👀 look_around</option>
-        </select>
-        <input type="text" data-field="memo" data-idx="${idx}" value="${String(item.memo || '').replace(/"/g, '&quot;')}" placeholder="動きメモ (任意)" style="width: 100%; font-size: 10px; padding: 3px 5px; border-radius: 4px; background: #0b1120; color: #e2e8f0; border: 1px solid #334155; box-sizing: border-box;" />
+        <input type="text" data-field="memo" data-idx="${idx}" value="${String(item.memo || '').replace(/"/g, '&quot;')}" placeholder="動きメモ (英語任意)" style="width: 100%; font-size: 10px; padding: 3px 5px; border-radius: 4px; background: #0b1120; color: #e2e8f0; border: 1px solid #334155; box-sizing: border-box;" />
       ` : ''}
       <div style="display: flex; gap: 3px; width: 100%; justify-content: center;">
         <button type="button" data-action="left" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} style="background: #1e293b; border: 1px solid #334155; color: ${idx === 0 ? '#475569' : '#e2e8f0'}; font-size: 10px; padding: 1px 5px; border-radius: 4px; cursor: ${idx === 0 ? 'default' : 'pointer'};">◀</button>
@@ -1536,10 +1536,10 @@ function pickBestVideoMimeType() {
 async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookStr, scriptStr, segmentReadings = [], serverSubtitleTimings = null, options = {}) {
   const isPov = options.mode === 'en_inbound_pov';
   const language = isPov ? 'en' : 'ja';
-  const ambientSound = isPov ? (options.ambientSound || 'wind') : 'none';
-  const ambientVolume = isPov ? (Number(options.ambientVolume) || 0.15) : 0;
-  const footstepSfx = isPov ? (options.footstepSfx || 'none') : 'none';
-  const footstepVolume = isPov ? (Number(options.footstepVolume) || 0.18) : 0;
+  const ambientSound = options.ambientSound || 'none';
+  const ambientVolume = Number(options.ambientVolume) || 0.15;
+  const footstepSfx = options.footstepSfx || 'none';
+  const footstepVolume = Number(options.footstepVolume) || 0.18;
 
   const width = 720;
   const height = 1280;
@@ -2188,13 +2188,13 @@ async function renderFacelessShortVideo(audioSource, bgItemsOrBase64List, hookSt
     audioStartCtxTime = audioCtx.currentTime + 0.03;
     source.start(audioStartCtxTime);
 
-    // 英語POVモードの環境音・無料歩行音ミックスを開始
-    if (isPov && ambientSound && ambientSound !== 'none') {
+    // 環境音・無料歩行音ミックスを開始（日本語/英語 共通）
+    if (ambientSound && ambientSound !== 'none') {
       startAmbientAudioTrack(audioCtx, dest, ambientSound, ambientVolume, audioStartCtxTime, durationSec)
         .then(ctrl => { ambientController = ctrl; })
         .catch(() => {});
     }
-    if (isPov && footstepSfx && footstepSfx !== 'none') {
+    if (footstepSfx && footstepSfx !== 'none') {
       footstepController = startFootstepSfxTrack(audioCtx, dest, footstepSfx, footstepVolume, audioStartCtxTime, durationSec);
     }
 
@@ -2434,7 +2434,7 @@ async function runFacelessVideoGeneration(spokenTextOverride = null) {
       ? facelessBgItems.map(item => ({ ...item }))
       : (currentOptimizedAvatarBase64 ? [{ optimizedBase64: currentOptimizedAvatarBase64, motionPreset: 'auto', memo: '', povVideoUrl: null }] : []);
 
-    const enablePovAi = isPov && Boolean(document.getElementById('enablePovAiVideo')?.checked);
+    const enablePovAi = Boolean(document.getElementById('enablePovAiVideo')?.checked);
     const povFalModel = document.getElementById('povFalModel')?.value || 'seedance-1.5-pro';
     const ambientSound = document.getElementById('povAmbientSound')?.value || 'wind';
     const ambientVolume = Number(document.getElementById('povAmbientVolume')?.value || 0.15);
