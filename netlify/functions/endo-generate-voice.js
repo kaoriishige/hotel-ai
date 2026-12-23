@@ -1,7 +1,7 @@
 const { generateVoiceFromText } = require('./_lib-endo/gemini-tts');
 const { generateVoiceFromCartesia } = require('./_lib-endo/cartesia-tts');
 const { generateVoiceFromFalMinimax, startFalMinimaxVoiceJob, checkFalMinimaxVoiceJob } = require('./_lib-endo/fal-minimax-tts');
-const { resolveJapaneseReading } = require('./_lib-endo/reading-resolver');
+const { resolveJapaneseReading, resolveJapaneseProsodyHybrid } = require('./_lib-endo/reading-resolver');
 const { ensureEnglishSegments } = require('./_lib-endo/english-translator');
 const { alignSubtitlesWithWhisper } = require('./_lib-endo/whisper-aligner');
 const { getDb } = require('./_lib-endo/firebase-admin');
@@ -12,7 +12,7 @@ const schema = z.object({
   action: z.enum(['sync', 'start', 'poll', 'start_batch', 'poll_batch']).optional().default('sync'),
   text: z.string().optional(),
   language: z.enum(['ja', 'en']).optional().default('ja'),
-  emotion: z.enum(['neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised']).optional().default('neutral'),
+  emotion: z.enum(['expressive', 'neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised']).optional().default('expressive'),
   speed: z.number().min(0.7).max(1.3).optional().default(1.0),
   subtitleSegments: z.array(z.string()).optional(),
   segmentReadings: z.array(z.string()).optional(),
@@ -138,7 +138,10 @@ exports.handler = async (event) => {
       spokenText = payload.spokenTextOverride.trim();
       resolvedBy = 'manual_hiragana';
     } else {
-      const resolved = await resolveJapaneseReading(payload.text, payload.subtitleSegments);
+      // MiniMax Speech 2.8 HD は一般的な漢字を残す方が抑揚・イントネーションが格段に豊かになるためハイブリッド読みを使用
+      const resolved = hasFalKey
+        ? await resolveJapaneseProsodyHybrid(payload.text, payload.subtitleSegments)
+        : await resolveJapaneseReading(payload.text, payload.subtitleSegments);
       spokenText = resolved.spokenText;
       segmentReadings = resolved.segmentReadings || [];
       resolvedBy = resolved.resolvedBy;

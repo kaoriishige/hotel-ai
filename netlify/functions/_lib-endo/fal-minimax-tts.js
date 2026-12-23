@@ -18,12 +18,26 @@ function getFalKey() {
 
 const ALLOWED_EMOTIONS = new Set(['neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised']);
 
+function pickExpressiveEmotion(text, requestedEmotion) {
+  if (requestedEmotion && requestedEmotion !== 'expressive' && ALLOWED_EMOTIONS.has(requestedEmotion)) {
+    return requestedEmotion;
+  }
+  // 'expressive'（抑揚あり・語りかけモード）：文のニュアンスから最も抑揚が出る感情を自動選択
+  const s = String(text || '');
+  if (/[！!？?]|すごい|驚|なんと|まさか|すごい|幻想|神秘|貸切|楽しむ/.test(s)) {
+    return 'surprised';
+  }
+  return 'happy';
+}
+
 function buildSpeechPayload(text, language = 'ja', options = {}) {
   const voiceId = String(process.env.FAL_MINIMAX_VOICE_ID || DEFAULT_ENDO_MINIMAX_VOICE_ID).trim().replace(/^["']|["']$/g, '');
   const languageBoost = language === 'en' ? 'English' : 'Japanese';
-  const emotion = ALLOWED_EMOTIONS.has(options.emotion) ? options.emotion : 'neutral';
+  const isExpressive = !options.emotion || options.emotion === 'expressive';
+  const emotion = pickExpressiveEmotion(text, options.emotion);
   const rawSpeed = Number(options.speed);
-  const speed = Number.isFinite(rawSpeed) ? Math.max(0.7, Math.min(1.3, rawSpeed)) : 1.0;
+  const defaultSpeed = (language === 'ja' && isExpressive) ? 0.96 : 1.0;
+  const speed = Number.isFinite(rawSpeed) ? Math.max(0.7, Math.min(1.3, rawSpeed)) : defaultSpeed;
 
   return {
     prompt: text,

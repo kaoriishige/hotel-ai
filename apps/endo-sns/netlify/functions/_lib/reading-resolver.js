@@ -45,7 +45,11 @@ const READING_DICTIONARY = [
   ['金山町', 'かねやままち'],
   ['昭和村', 'しょうわむら'],
   ['魚沼市', 'うおぬまし'],
+  ['只見スキー場', 'ただみすきーじょう'],
   ['只見線', 'ただみせん'],
+  ['只見', 'ただみ'],
+  ['圧雪車', 'あっせつしゃ'],
+  ['貸切', 'かしきり'],
   ['酸ヶ湯', 'すかゆ'],
   ['十津川', 'とつかわ'],
   ['八甲田', 'はっこうだ'],
@@ -353,4 +357,112 @@ async function resolveJapaneseReading(rawText, subtitleSegments = null) {
   };
 }
 
-module.exports = { resolveJapaneseReading, applyReadingDictionary, stripHashtags, countKanji };
+/**
+ * MiniMax Speech 2.8 HD 向け「抑揚重視ハイブリッド読み」：
+ * 全文をひらがなにするとMiniMaxの日本語イントネーション・抑揚が平坦になるため、
+ * 一般的な漢字は元のまま活かして豊かな抑揚を引き出しつつ、
+ * 難読地名・固有名詞・誤読しやすい語だけをピンポイントでひらがな＋自然な間（、）に整える。
+ */
+const HYBRID_PROSODY_PROMPT = `あなたはNHKの日本語ナレーション・韻律ディレクターです。
+入力された日本語セグメント配列（segments）を、高精度な日本語AI音声（MiniMax Speech 2.8 HD）が「豊かな抑揚・自然なアクセント・感情のこもった語りかけ」で読み上げられる形に整えてください。
+
+【最重要ルール】
+1. 一般的な漢字（例：冬、旅、時間、自分、自然、世界、心、山、川、人、雪、スキー場など）は **そのまま漢字を残すこと**（すべてひらがなにすると抑揚が消えて棒読みになるため）。
+2. **難読地名・固有名詞・読み間違いやすい熟語・同形異音語だけ** を正確なひらがな（またはカタカナ）に置き換えること（例：檜枝岐村→ひのえまたむら、沼沢湖→ぬまざわこ、只見→ただみ、圧雪車→あっせつしゃ、箒川→ほうきがわ、一日→いちにち、手放す→てばなす、3〜5千万円→さんぜんからごせんまんえん）。
+3. 豊かな抑揚と人間らしい息継ぎが出るよう、強調したい語の前や語りかけの区切りに自然な読点「、」を整えること。
+4. 元の文章の意味・語順・語尾は変えず、入力された segments と同じ個数・順番の segmentReadings 配列を返すこと。
+
+必ず以下のJSON形式のみで返答してください：
+{
+  "checkedReadings": [
+    { "word": "難読語", "reading": "ひらがな読み" }
+  ],
+  "segmentReadings": ["...", "..."]
+}`;
+
+async function resolveJapaneseProsodyHybrid(rawText, subtitleSegments = null) {
+  const cleanedFull = stripHashtags(rawText);
+  const inputSegments = Array.isArray(subtitleSegments) && subtitleSegments.length > 0
+    ? subtitleSegments.map(s => stripHashtags(s)).filter(Boolean)
+    : (cleanedFull ? [cleanedFull] : []);
+
+  if (inputSegments.length === 0) {
+    return {
+      spokenText: String(rawText || '').trim(),
+      segmentReadings: [],
+      resolvedBy: 'raw',
+      checkedReadings: [],
+      remainingKanjiCount: 0
+    };
+  }
+
+  // 難読地名・固有名詞の確実辞書を先に適用
+  const dictSegments = inputSegments.map(seg => applyReadingDictionary(seg));
+  const openaiKey = process.env.OPENAI_API_KEY || process.env.OPEN_AI_API;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  const userPayload = JSON.stringify({ segments: dictSegments }, null, 2);
+
+  let resolvedSegments = null;
+  let checkedReadings = [];
+  let resolvedBy = 'hybrid-dict';
+
+  if (openaiKey) {
+    for (const model of ['gpt-4o-mini', 'gpt-4o']) {
+      try {
+        const parsed = await callOpenAIJson(openaiKey, model, HYBRID_PROSODY_PROMPT, userPayload, 10000);
+        if (parsed && Array.isArray(parsed.segmentReadings) && parsed.segmentReadings.length === dictSegments.length) {
+          resolvedSegments = parsed.segmentReadings.map(s => normalizeSpokenPunctuation(applyReadingDictionary(s)));
+          checkedReadings = Array.isArray(parsed.checkedReadings) ? parsed.checkedReadings : [];
+          resolvedBy = `hybrid-prosody(${model})`;
+          break;
+        }
+      } catch (err) {
+        console.warn(`[reading-resolver] hybrid ${model} failed:`, err.message);
+      }
+    }
+  }
+
+  if (!resolvedSegments && geminiKey) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `${HYBRID_PROSODY_PROMPT}\n\n${userPayload}` }] }],
+          generationConfig: { temperature: 0.0, responseMimeType: 'application/json' }
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+        if (Array.isArray(parsed.segmentReadings) && parsed.segmentReadings.length === dictSegments.length) {
+          resolvedSegments = parsed.segmentReadings.map(s => normalizeSpokenPunctuation(applyReadingDictionary(s)));
+          checkedReadings = Array.isArray(parsed.checkedReadings) ? parsed.checkedReadings : [];
+          resolvedBy = 'hybrid-prosody(gemini)';
+        }
+      }
+    } catch (err) {
+      console.warn('[reading-resolver] hybrid gemini failed:', err.message);
+    }
+  }
+
+  const finalSegments = resolvedSegments || dictSegments;
+  const finalSpoken = joinSegmentReadings(finalSegments);
+
+  return {
+    spokenText: finalSpoken,
+    segmentReadings: finalSegments,
+    resolvedBy,
+    checkedReadings,
+    remainingKanjiCount: countKanji(finalSpoken)
+  };
+}
+
+module.exports = {
+  resolveJapaneseReading,
+  resolveJapaneseProsodyHybrid,
+  applyReadingDictionary,
+  stripHashtags,
+  countKanji
+};
