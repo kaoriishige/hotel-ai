@@ -45,10 +45,7 @@
     <!-- メインビジュアル画像枠 -->
     <div style="padding: 24px 24px 0 24px;">
       <div class="image-placeholder" id="facilities-hero">
-        <svg class="placeholder-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-        </svg>
-        <span class="placeholder-text">館内ロビーや窓からの景色写真</span>
+        <img src="images/facilities-lobby.jpg" alt="赤沢温泉旅館 ロビー" loading="eager">
       </div>
     </div>
 
@@ -69,63 +66,95 @@
       <section class="detail-section">
         <h2 class="section-title" data-i18n="facilities_section_facility">館内設備・アメニティ</h2>
 
-        <!-- フリーWi-Fi -->
+        <!-- フリーWi-Fi・充電器 -->
         <div class="item-card">
           <div class="item-title">
-            <span data-i18n="facilities_fac_wifi">客室フリーWi-Fi</span>
-            <span class="item-price" style="color: var(--accent-cyan);" data-i18n="wifi_free">無料</span>
+            <span data-i18n="facilities_fac_wifi">客室フリーWi-Fi・携帯充電器</span>
+            <span class="item-price" style="color: var(--accent-cyan);" data-i18n="wifi_free">パスワードフリー</span>
           </div>
-          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 8px;" data-i18n="facilities_fac_wifi_desc">館内および客室にて、高速フリーWi-Fiをご利用いただけます。</p>
-          <div class="alert-box" style="margin: 0; padding: 12px; font-family: var(--font-sans); background-color: rgba(209, 180, 124, 0.02); border-color: rgba(209, 180, 124, 0.2);">
-            <div class="info-row" style="display:flex; justify-content:space-between; margin-bottom: 4px; border-bottom: none; padding: 0;">
-              <span class="info-label" style="font-size: 0.75rem; color: var(--text-muted);" data-i18n="quick_wifi_ssid">SSID:</span>
-              <strong class="info-value" style="font-size: 0.85rem; color: var(--gold-bright); font-family: var(--font-sans);">AKASAWA_FREE_WiFi</strong>
-            </div>
-            <div class="info-row" style="display:flex; justify-content:space-between; border-bottom: none; padding: 0;">
-              <span class="info-label" style="font-size: 0.75rem; color: var(--text-muted);" data-i18n="quick_wifi_pass">PASS:</span>
-              <strong class="info-value" style="font-size: 0.85rem; color: var(--gold-bright); font-family: var(--font-sans);">akasawaonsen100</strong>
-            </div>
-          </div>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_wifi_desc">館内および客室にて、パスワードフリーで無料Wi-Fiをご利用いただけます。携帯充電器やケーブルもご用意しておりますので、必要な際はお気軽にご利用ください。</p>
         </div>
 
-        <!-- 自然に過ごす猫たち -->
+        <!-- 自然に過ごす猫たち＆あかさわネコカフェ -->
         <div class="item-card">
           <div class="item-title">
-            <span data-i18n="facilities_fac_cat">自然に過ごす猫たち</span>
+            <span data-i18n="facilities_fac_cat">自然に過ごす猫たち・あかさわネコカフェ</span>
             <span class="item-price" data-i18n="facilities_fac_cat_sub">見守り推奨</span>
           </div>
-          <div class="image-placeholder" style="aspect-ratio: 21 / 9; margin-bottom: 12px;">
-            <svg class="placeholder-icon" style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-            </svg>
-            <span class="placeholder-text" style="font-size: 0.7rem;">猫たちの写真</span>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 10px;" data-i18n="facilities_fac_cat_desc">当館では、猫たちが自然体に館内で気ままに過ごしています。ロビーや館内でのんびりしている姿を見かけた際は、どうぞ静かにやさしく見守ってください。</p>
+          <div class="alert-box" style="margin: 0; padding: 12px;">
+            <div class="alert-title" data-i18n="catcafe_box_title">あかさわネコカフェ＆ダイニング（宿泊者特典あり）</div>
+            <p style="font-size: 0.8rem; margin-bottom: 8px; line-height: 1.55;" data-i18n="facilities_fac_cat_note">保護猫活動・空き家利活用として当館が運営する、屋根に猫耳がついた一軒家の猫カフェです。橋の道を山に向かって徒歩約10分。</p>
+            <table style="width: 100%; border-collapse: collapse; font-size: 0.78rem; text-align: left;">
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <th style="padding: 5px 0; color: var(--text-muted); font-weight: 400; width: 32%;" data-i18n="catcafe_th_benefit">ご宿泊者特典</th>
+                <td style="padding: 5px 0; color: var(--gold-bright); font-weight: 600;" data-i18n="catcafe_td_benefit">1,200円で2時間利用可（ドリンク付・一般は1時間）</td>
+              </tr>
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <th style="padding: 5px 0; color: var(--text-muted); font-weight: 400;" data-i18n="catcafe_th_hours">営業日時</th>
+                <td style="padding: 5px 0;" data-i18n="catcafe_td_hours">金・土・日 10:30〜14:00（予約営業・時間外相談可）</td>
+              </tr>
+              <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                <th style="padding: 5px 0; color: var(--text-muted); font-weight: 400;" data-i18n="catcafe_th_fee">延長・おやつ</th>
+                <td style="padding: 5px 0;" data-i18n="catcafe_td_fee">延長 10分200円 ／ 猫用おやつ 200円（現金のみ）</td>
+              </tr>
+              <tr>
+                <th style="padding: 5px 0; color: var(--text-muted); font-weight: 400;" data-i18n="catcafe_th_addr">場所・お問合せ</th>
+                <td style="padding: 5px 0;" data-i18n-html="catcafe_td_addr">栃木県那須塩原市中塩原537-23 ／ <a href="tel:0287-46-5700" style="color:var(--gold-bright);">0287-46-5700</a></td>
+              </tr>
+            </table>
           </div>
-          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 8px;" data-i18n="facilities_fac_cat_desc">当館では、猫たちが自然体に館内で気ままに過ごしています。ロビーや館内でのんびりしている姿を見かけた際は、どうぞ静かにやさしく見守ってください。</p>
-          <p class="text-block" style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 0;" data-i18n="facilities_fac_cat_note">※猫とたっぷり触れ合いたい・遊びたいお客様は、当館から徒歩10分の「猫カフェ」をぜひご利用ください（金〜日営業・他予約制）。</p>
         </div>
 
-        <!-- フリードリンク -->
+        <!-- フリードリンク・朝のパン・夜食 -->
         <div class="item-card">
           <div class="item-title">
-            <span data-i18n="facilities_fac_drink">ドリンクコーナー</span>
-            <span class="item-price" data-i18n="facilities_fac_drink_place">ロビーにて</span>
+            <span data-i18n="facilities_fac_drink">無料コーヒー・朝のパン・夜食</span>
+            <span class="item-price" data-i18n="facilities_fac_drink_place">ロビー・フロント</span>
           </div>
-          <div class="image-placeholder" style="aspect-ratio: 21 / 9; margin-bottom: 12px;">
-            <svg class="placeholder-icon" style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-            </svg>
-            <span class="placeholder-text" style="font-size: 0.7rem;">ドリンクコーナーの写真</span>
+          <div class="image-placeholder" style="aspect-ratio: 16 / 9; margin-bottom: 12px;">
+            <img src="images/facilities-hero.jpg" alt="中庭を望む館内通路・無料コーヒーコーナー" loading="lazy">
           </div>
-          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_drink_desc">ロビー・館内のドリンクコーナーをご自由にご利用いただけます。淹れたての無料コーヒーなどをご用意しております。温泉あがりやご到着後のひと息に、どうぞご自由にご利用ください。</p>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_drink_desc">ロビーに無料コーヒーをご用意しております。朝は無料のパン（〜9:30）もございます。また、夜にお腹が空いた際はフロントでカップ麺をご購入いただけます。</p>
         </div>
 
-        <!-- アメニティ -->
+        <!-- タオル・殺虫剤・浴衣・アメニティ -->
         <div class="item-card">
           <div class="item-title">
-            <span data-i18n="facilities_fac_amenity">セルフアメニティ</span>
-            <span class="item-price" data-i18n="facilities_fac_amenity_place">ロビー設置</span>
+            <span data-i18n="facilities_fac_amenity">タオル・浴衣・アメニティ</span>
+            <span class="item-price" data-i18n="facilities_fac_amenity_place">客室・階段・受付</span>
           </div>
-          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_amenity_desc">必要なものを心地よくお使いいただけるよう、アメニティはセルフ形式を取り入れております。ロビーのアメニティバイキングより、必要なものを必要な分だけお部屋にお持ちいただき、快適にお過ごしください。</p>
+          <div class="image-placeholder" style="aspect-ratio: 16 / 10; margin-bottom: 12px;">
+            <img src="images/facilities-yukata.jpg" alt="貸し浴衣・アメニティ" loading="lazy">
+          </div>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_amenity_desc">タオル・殺虫剤はお部屋のクローゼットにご用意しております（季節によってはカメムシが来ますので、テープで捕まえてください）。浴衣やその他のアメニティは階段のところに設置しており、洗顔セットは受付（フロント）でご購入いただけます。</p>
+        </div>
+
+        <!-- お部屋の設備（公式情報） -->
+        <div class="item-card">
+          <div class="item-title">
+            <span data-i18n="facilities_fac_room">客室設備・お布団について</span>
+            <span class="item-price" data-i18n="facilities_fac_room_sub">全室禁煙</span>
+          </div>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_room_desc">客室には冷蔵庫・湯沸かしポット・ドライヤー・空気清浄機（スイートはダイソン製）・ナノウォーター・ミラブルシャワーヘッド等を備えております。和室はチェックイン時からお布団を敷いており、スタッフは基本的にお部屋に入りませんので、いつでもごゆっくりお寛ぎいただけます。</p>
+        </div>
+
+        <!-- コインランドリー・自販機・マッサージチェア -->
+        <div class="item-card">
+          <div class="item-title">
+            <span data-i18n="facilities_fac_laundry">コインランドリー・自販機・マッサージチェア</span>
+            <span class="item-price" data-i18n="facilities_fac_laundry_place">館内設備</span>
+          </div>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_laundry_desc">コインランドリーは更衣室にございます（洗剤はフロントでお渡ししております）。館内には自動販売機や無料マッサージチェアもご用意しておりますので、ご自由にご利用ください。</p>
+        </div>
+
+        <!-- お土産のお饅頭 -->
+        <div class="item-card">
+          <div class="item-title">
+            <span data-i18n="facilities_fac_manju">お土産のお饅頭</span>
+            <span class="item-price" data-i18n="facilities_fac_manju_price">8個入 870円〜</span>
+          </div>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_fac_manju_desc">お土産用のお饅頭をご希望の方は、前日20時迄にフロントへご注文ください。</p>
         </div>
       </section>
 
@@ -133,19 +162,43 @@
         <div class="divider-diamond"></div>
       </div>
 
-      <!-- チェックアウト案内 -->
+      <!-- チェックアウト・館内ルール・安全のご案内 -->
       <section class="detail-section">
-        <h2 class="section-title" data-i18n="facilities_section_checkout">チェックアウトとお知らせ</h2>
+        <h2 class="section-title" data-i18n="facilities_section_checkout">チェックアウト・館内のお願い・安全のご案内</h2>
         <div class="alert-box" style="border-color: rgba(209, 180, 124, 0.2); background-color: rgba(209, 180, 124, 0.02); border-left: 3px solid var(--gold);">
           <div class="alert-title" style="color: var(--gold-bright);" data-i18n="facilities_co_title">チェックアウト時刻</div>
-          <strong style="font-size: 1.1rem; color: var(--gold-bright);" data-i18n="facilities_co_time">午前 10:00</strong>
-          <p style="margin-top: 8px; font-size: 0.8rem; line-height: 1.6; color: #e0e6e3;" data-i18n="facilities_co_desc">ご出発の朝も、どうぞ最後までゆったりとお過ごしください。お忘れ物のないよう、お部屋まわりを今一度ご確認のうえ、鍵をフロントまでお戻しください。</p>
+          <strong style="font-size: 1.1rem; color: var(--gold-bright);" data-i18n="facilities_co_time">午前 10:00（難しい時はご相談ください）</strong>
+          <p style="margin-top: 8px; font-size: 0.8rem; line-height: 1.6; color: #e0e6e3;" data-i18n="facilities_co_desc">ご出発の朝も、どうぞ最後までゆったりとお過ごしください。お忘れ物のないようご確認のうえ、鍵をフロントまでお戻しください。</p>
         </div>
 
-        <div class="text-block">
+        <div class="item-card" style="margin-top: 12px;">
+          <div class="item-title">
+            <span data-i18n="facilities_contact_title">フロントへのご連絡・館内マナー</span>
+          </div>
+          <ul class="bullet-list" style="margin-bottom: 0;">
+            <li data-i18n-html="facilities_contact_tel"><strong>内線はございません:</strong> ご用命の際は <a href="tel:0287-46-5700" style="color:var(--gold-bright);">0287-46-5700</a> へお電話ください。</li>
+            <li data-i18n-html="facilities_contact_quiet"><strong>21時以降は静かにお過ごしください:</strong> 皆さまがゆったりお休みいただけるよう、ご協力をお願いいたします。</li>
+          </ul>
+        </div>
+
+        <div class="item-card" style="margin-top: 12px;">
+          <div class="item-title">
+            <span data-i18n="facilities_safety_title">安全第一のご案内</span>
+          </div>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_safety_desc">宿の周りには川や池があり、滑ると危険ですのでご注意ください。冬は屋根からの落雪にもお気をつけください。また、万一に備え客室からの避難路もあらかじめご確認ください。</p>
+        </div>
+
+        <div class="item-card" style="margin-top: 12px;">
+          <div class="item-title">
+            <span data-i18n="facilities_staff_title">スタッフ・多言語対応について</span>
+          </div>
+          <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="facilities_staff_desc">当館には日本語が不得意なスタッフや動物がおりますが、頑張って勉強しておりますので温かく見守っていただけますと幸いです。その代わり、英語・中国語・ベトナム語・スペイン語等に対応できる場合がございます。</p>
+        </div>
+
+        <div class="text-block" style="margin-top: 12px;">
           <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.6;">
             <strong data-i18n="facilities_nature_title">自然との共生についてのお願い</strong><br>
-            <span data-i18n="facilities_nature_desc">当館は自然豊かな山あいにございますため、季節や天候により虫やカエルが館内やお部屋に顔をのぞかせることがございます。できる限り快適にお過ごしいただけるよう清掃体制を整えておりますが、自然に囲まれた宿の個性として、あらかじめご了承いただけますと幸いです。</span>
+            <span data-i18n="facilities_nature_desc">当館は自然豊かな山あいにございますため、季節や天候によりカメムシなどの虫やカエルが館内やお部屋に顔をのぞかせることがございます。クローゼットのテープ・殺虫剤をご活用のうえ、自然に囲まれた宿の個性としてあらかじめご了承いただけますと幸いです。</span>
           </p>
         </div>
       </section>

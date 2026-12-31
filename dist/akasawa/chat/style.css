@@ -341,6 +341,25 @@ h1, h2, h3, h4 {
   letter-spacing: 0.08em;
 }
 
+.image-placeholder img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.photo-grid-2 .image-placeholder {
+  margin-bottom: 0;
+  aspect-ratio: 4 / 3;
+}
+
 /* ==========================================================================
    Main Portal (Index) Layout - パフォーマンス重視のガラス風カード
    ========================================================================== */

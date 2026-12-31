@@ -45,15 +45,30 @@
     <!-- メインビジュアル画像枠 -->
     <div style="padding: 24px 24px 0 24px;">
       <div class="image-placeholder" id="dining-hero">
-        <svg class="placeholder-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-        </svg>
-        <span class="placeholder-text">お料理全体のイメージ写真</span>
+        <img src="images/dining-hero.jpg" alt="赤沢温泉旅館 お食事処" loading="eager">
       </div>
     </div>
 
     <!-- コンテンツエリア -->
     <main class="detail-content">
+      <!-- お食事処・館内無料サービスのご案内 -->
+      <section class="detail-section">
+        <h2 class="section-title" data-i18n="dining_section_guide">お食事処・サービスのご案内</h2>
+        <div class="item-card">
+          <ul class="bullet-list" style="margin-bottom: 0;">
+            <li data-i18n-html="dining_guide_place"><strong>お食事処は1階</strong>にございます。お時間になりましたらお越しください。</li>
+            <li data-i18n-html="dining_guide_coffee">ロビーに<strong>無料コーヒー</strong>をご用意しております。</li>
+            <li data-i18n-html="dining_guide_bread">朝は<strong>無料のパン</strong>もございます（<strong>〜9:30</strong>）。</li>
+            <li data-i18n-html="dining_guide_cup">夜にお腹が空いたら、フロントで<strong>カップ麺</strong>をご購入いただけます。</li>
+            <li data-i18n-html="dining_guide_manju"><strong>お土産のお饅頭</strong>は前日20時迄にご注文ください（<strong>8個入 870円〜</strong>）。</li>
+          </ul>
+        </div>
+      </section>
+
+      <div class="section-divider">
+        <div class="divider-diamond"></div>
+      </div>
+
       <section class="detail-section">
         <h2 class="section-title" data-i18n="dining_section_pride">お料理へのこだわり</h2>
         <div class="text-block">
@@ -76,11 +91,8 @@
             <span data-i18n="dining_menu_std">スタンダード創作コース</span>
             <span class="item-price" data-i18n="dining_menu_std_price">基本料理</span>
           </div>
-          <div class="image-placeholder" style="aspect-ratio: 21 / 9; margin-bottom: 12px;">
-            <svg class="placeholder-icon" style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-            </svg>
-            <span class="placeholder-text" style="font-size: 0.7rem;">スタンダード料理の写真</span>
+          <div class="image-placeholder" style="aspect-ratio: 16 / 10; margin-bottom: 12px;">
+            <img src="images/dining-std.jpg" alt="スタンダード創作コース" loading="lazy">
           </div>
           <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="dining_menu_std_desc">旬の地元食材を使った基本となるお料理コースです。手作りにこだわり、和・洋・中を柔軟に取り入れながら、旅館らしいやすらぎと新鮮な驚きの両方を楽しんでいただけます。</p>
         </div>
@@ -91,11 +103,8 @@
             <span data-i18n="dining_menu_pot">鹿×豚の赤沢風ジンギスカン鍋</span>
             <span class="item-price" data-i18n="dining_menu_pot_price">ウッドデッキ限定</span>
           </div>
-          <div class="image-placeholder" style="aspect-ratio: 21 / 9; margin-bottom: 12px;">
-            <svg class="placeholder-icon" style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-            </svg>
-            <span class="placeholder-text" style="font-size: 0.7rem;">ジンギスカン鍋の写真</span>
+          <div class="image-placeholder" style="aspect-ratio: 16 / 10; margin-bottom: 12px;">
+            <img src="images/dining-jingisukan.jpg" alt="鹿×豚の赤沢風ジンギスカン鍋" loading="lazy">
           </div>
           <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n-html="dining_menu_pot_desc">脂ののった鹿のリブ肉を中心に、食べ応えのあるお肉の旨みをお楽しみいただける一品です。フレッシュサラダやプレミアムヤシオマスのレモンハーブ焼きも組み合わせ、栄養バランスにも配慮した内容となっています。<br><small style="color: var(--gold-bright);">※こちらは屋外ウッドデッキでのご提供となります。</small></p>
         </div>
@@ -106,11 +115,8 @@
             <span data-i18n="dining_menu_cn">赤沢風 創作中華料理</span>
             <span class="item-price" data-i18n="dining_menu_cn_price">本格中華</span>
           </div>
-          <div class="image-placeholder" style="aspect-ratio: 21 / 9; margin-bottom: 12px;">
-            <svg class="placeholder-icon" style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-            </svg>
-            <span class="placeholder-text" style="font-size: 0.7rem;">創作中華料理の写真</span>
+          <div class="image-placeholder" style="aspect-ratio: 16 / 10; margin-bottom: 12px;">
+            <img src="images/dining-chinese.jpg" alt="赤沢風 創作中華料理" loading="lazy">
           </div>
           <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="dining_menu_cn_desc">中国料理のシェフが塩原や栃木の食材を取り入れてご用意する創作中華です。人数に合わせて品数を調整し、召し上がりやすさにも配慮してご提供いたします。牛肉のオイスターソース炒め、白身魚の甘酢あんかけ、塩原のイワナのお造り、薬膳スープなどが並びます。</p>
         </div>
@@ -121,11 +127,8 @@
             <span data-i18n="dining_menu_vg">ヴィーガン特別料理</span>
             <span class="item-price" data-i18n="dining_menu_vg_price">木・金・日限定</span>
           </div>
-          <div class="image-placeholder" style="aspect-ratio: 21 / 9; margin-bottom: 12px;">
-            <svg class="placeholder-icon" style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-            </svg>
-            <span class="placeholder-text" style="font-size: 0.7rem;">ヴィーガン料理の写真</span>
+          <div class="image-placeholder" style="aspect-ratio: 16 / 10; margin-bottom: 12px;">
+            <img src="images/dining-vegan.jpg" alt="ヴィーガン特別料理" loading="lazy">
           </div>
           <p class="text-block" style="font-size: 0.85rem; margin-bottom: 0;" data-i18n="dining_menu_vg_desc">化学調味料無添加、牛乳・卵を含む動物由来の食材を使わず、地元の野菜、豆、きのこ、穀物を活かして、身体にやさしい味わいに仕上げています。山あいの温泉旅館では珍しいヴィーガン対応のお料理です。</p>
         </div>
@@ -138,10 +141,7 @@
       <section class="detail-section">
         <h2 class="section-title" data-i18n="dining_section_bf">朝食のご案内</h2>
         <div class="image-placeholder" id="breakfast-image">
-          <svg class="placeholder-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-          </svg>
-          <span class="placeholder-text">朝食のイメージ写真</span>
+          <img src="images/dining-breakfast.jpg" alt="赤沢温泉旅館 朝食" loading="lazy">
         </div>
         <div class="text-block">
           <p data-i18n="dining_bf_desc">朝食は、身体にうれしいやさしい和朝食メニューをご用意しております。口コミでも、鮭や卵焼きなどを温かい状態で一品ずつ配膳してくれるのが良かったとご好評をいただいております。</p>

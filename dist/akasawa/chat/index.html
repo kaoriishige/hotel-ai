@@ -44,40 +44,6 @@
         <span class="logo-sub" data-i18n="logo_sub">デジタルコンシェルジュ</span>
       </div>
       <div class="en-title">Akasawa Onsen Ryokan</div>
-
-      <!-- AI検索コンシェルジュ チャットエリア -->
-      <div id="inline-chat-container" class="inline-chat-wrapper">
-        <div class="chat-header">
-          <div class="chat-header-left">
-            <span class="chat-avatar">🔍</span>
-            <span class="chat-header-title" data-i18n="chat_title">AIコンシェルジュ</span>
-          </div>
-        </div>
-
-        <!-- メッセージ表示エリア -->
-        <div id="chat-messages" class="chat-messages-area">
-          <div class="chat-bubble bot">
-            <div class="bubble-content" data-i18n="chat_welcome">
-              こんにちは。赤沢温泉旅館のAI音声コンシェルジュです。客室のご案内や、宿泊予約のお手伝いをいたします。何でもお気軽にお尋ねください。
-            </div>
-          </div>
-        </div>
-
-        <!-- テキスト検索入力エリア（音声機能は完全削除） -->
-        <div class="chat-input-area">
-          <div class="chat-input-row">
-            <form id="chat-text-form" class="chat-text-form-container">
-              <input id="chat-text-input" type="text" placeholder="質問・キーワードを入力して検索..." autocomplete="off" />
-              <button type="submit" class="chat-send-button" title="Send Message">
-                <svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="22" y1="2" x2="11" y2="13"></line>
-                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                </svg>
-              </button>
-            </form>
-          </div>
-        </div>
-      </div>
     </header>
 
     <!-- コンセプト表示エリア -->
@@ -154,34 +120,37 @@
       </h2>
       <div class="quick-info-grid">
         <div class="quick-info-item">
-          <span class="quick-label" data-i18n="quick_wifi_ssid">客室フリーWi-Fi SSID</span>
+          <span class="quick-label" data-i18n="quick_wifi_ssid">客室フリーWi-Fi</span>
           <div class="quick-value-row">
-            <span class="quick-value highlight-code">Akasawa_Guest_WiFi</span>
-            <button class="copy-btn" data-copy="Akasawa_Guest_WiFi" aria-label="SSIDをコピー">コピー</button>
+            <span class="quick-value highlight-code" data-i18n="quick_wifi_free_val">パスワードフリー（不要）</span>
           </div>
         </div>
         <div class="quick-info-item">
-          <span class="quick-label" data-i18n="quick_wifi_pass">パスワード (PASSWORD)</span>
+          <span class="quick-label" data-i18n="quick_front">フロント連絡先（内線なし）</span>
           <div class="quick-value-row">
-            <span class="quick-value highlight-code">akasawaonsen2026</span>
-            <button class="copy-btn" data-copy="akasawaonsen2026" aria-label="パスワードをコピー">コピー</button>
+            <a href="tel:0287-46-5700" class="quick-value highlight-code" style="text-decoration:none;">0287-46-5700</a>
           </div>
         </div>
-        <div class="quick-info-item full-width">
-          <span class="quick-label" data-i18n="quick_front">フロント内線</span>
-          <span class="quick-value" data-i18n="quick_front_val">お部屋の電話機より「9番」</span>
+        <div class="quick-info-item">
+          <span class="quick-label" data-i18n="quick_checkout">チェックアウト</span>
+          <span class="quick-value" data-i18n="quick_checkout_val">10:00（難しい時はご相談ください）</span>
+        </div>
+        <div class="quick-info-item">
+          <span class="quick-label" data-i18n="quick_quiet">館内マナー</span>
+          <span class="quick-value" data-i18n="quick_quiet_val">21時以降は静かにお過ごしください</span>
         </div>
       </div>
     </section>
 
     <!-- フッター -->
     <footer class="main-footer">
+      <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 6px;">〒329-2921 栃木県那須塩原市塩原1149 ／ TEL: <a href="tel:0287-46-5700" style="color: var(--gold-bright); text-decoration: none;">0287-46-5700</a></p>
+      <p style="font-size: 0.78rem; margin-bottom: 8px;"><a href="https://akasawaonsen.com/" target="_blank" rel="noopener" style="color: var(--gold-bright); text-decoration: underline;">赤沢温泉旅館 公式サイト (akasawaonsen.com) ↗</a></p>
       <p class="copyright">© 2026 赤沢温泉旅館 All Rights Reserved.</p>
     </footer>
   </div>
 
   <script src="translations.js"></script>
-  <script src="chat.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
